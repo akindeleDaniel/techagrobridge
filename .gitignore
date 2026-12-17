@@ -7,6 +7,9 @@ node_modules/
 .expo/
 dist/
 web-build/
+coverage/
+.nyc_output/
+build/
 expo-env.d.ts
 
 # Native

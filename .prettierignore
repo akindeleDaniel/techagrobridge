@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+dist/
+web-build/
+build/
+coverage/
+.nyc_output/
+android/
+ios/
+package-lock.json
+docs/
+AGENTS.md
+README.md
+assets/fonts/
+*.tsbuildinfo
