@@ -3,12 +3,18 @@ import '../../global.css';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import tokens from '@/theme/tokens.json';
+import { useSessionStore } from '@/stores/sessionStore';
 
 export default function RootLayout() {
+  const hydrate = useSessionStore((state) => state.hydrate);
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
   const [fontsLoaded, fontError] = useFonts({
     [tokens.fonts
       .regular]: require('../../assets/fonts/PlusJakartaSans-Regular.ttf'),
