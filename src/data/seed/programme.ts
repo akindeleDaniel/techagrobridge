@@ -1,73 +1,162 @@
-export type Farmer = {
-  id: string;
-  reference: string;
-  name: string;
-  kind: 'crop' | 'mixed' | 'livestock';
-};
-export type Farm = { id: string; farmerId: string; name: string };
-export type ProductionUnit = {
-  id: string;
-  farmId: string;
-  kind: 'crop' | 'poultry';
-  product: 'Maize' | 'Cassava' | 'Eggs';
-};
-export type Cycle = { id: string; unitId: string; status: 'active' | 'closed' };
-export type Output = {
-  id: string;
-  cycleId: string;
-  quantity: number;
-  // Internal crop quantities are integer grams. Egg quantities are whole eggs.
-  unit: 'g' | 'eggs';
-};
-export type Receipt = {
-  id: string;
-  outputId: string;
-  received: number;
-  accepted: number;
-};
-export type Batch = {
-  id: string;
-  reference: string;
-  product: ProductionUnit['product'];
-  status: 'ready' | 'discrepancy' | 'review-pending';
-};
-export type Allocation = {
-  id: string;
-  batchId: string;
-  receiptId: string;
-  quantity: number;
+import type {
+  Farmer,
+  Farm,
+  ProductionUnit,
+  Cycle,
+  Output,
+  Receipt,
+  Batch,
+  Allocation,
+  ProgrammeData,
+} from '@/domain/registryModels';
+export type {
+  Farmer,
+  Farm,
+  ProductionUnit,
+  Cycle,
+  Output,
+  Receipt,
+  Batch,
+  Allocation,
+} from '@/domain/registryModels';
+
+const farmerBase: Pick<Farmer, 'phone' | 'registeredAt' | 'syncStatus'> = {
+  phone: '',
+  registeredAt: '',
+  syncStatus: 'synced',
 };
 
 export const farmers: Farmer[] = [
-  { id: 'farmer-1', reference: 'FMR-0001', name: 'Adebayo Musa', kind: 'crop' },
   {
+    ...farmerBase,
+    id: 'farmer-1',
+    reference: 'FMR-0001',
+    name: 'Adebayo Musa',
+    kind: 'crop',
+    assignedTo: 'staff-daniel',
+    location: 'North pilot zone',
+    authorisation: {
+      actorId: 'staff-daniel',
+      at: '',
+      purpose: 'Fictional programme participation',
+    },
+  },
+  {
+    ...farmerBase,
     id: 'farmer-2',
+    assignedTo: 'staff-esther',
+    location: 'Greenfield community',
+    authorisation: {
+      actorId: 'staff-esther',
+      at: '',
+      purpose: 'Fictional programme participation',
+    },
     reference: 'FMR-0002',
     name: 'Mary Adeyemi',
     kind: 'mixed',
   },
   {
+    ...farmerBase,
     id: 'farmer-3',
+    assignedTo: 'staff-daniel',
+    location: 'North pilot zone',
+    authorisation: {
+      actorId: 'staff-daniel',
+      at: '',
+      purpose: 'Fictional programme participation',
+    },
     reference: 'FMR-0003',
     name: 'Joseph Nwosu',
     kind: 'livestock',
   },
 ];
+const farmBase = {
+  latitude: null,
+  longitude: null,
+  accuracy: null,
+  locationSource: 'not-recorded',
+  syncStatus: 'synced',
+} as const;
 export const farms: Farm[] = [
-  { id: 'farm-1', farmerId: 'farmer-1', name: 'North Farm' },
-  { id: 'farm-2', farmerId: 'farmer-2', name: 'Greenfield Farm' },
+  {
+    ...farmBase,
+    id: 'farm-1',
+    farmerId: 'farmer-1',
+    name: 'North Farm',
+    location: 'North pilot zone',
+    areaHa: 2,
+  },
+  {
+    ...farmBase,
+    id: 'farm-2',
+    farmerId: 'farmer-2',
+    name: 'Greenfield Farm',
+    location: 'Greenfield community',
+    areaHa: 3,
+  },
 ];
 export const units: ProductionUnit[] = [
-  { id: 'unit-1', farmId: 'farm-1', kind: 'crop', product: 'Maize' },
-  { id: 'unit-2', farmId: 'farm-2', kind: 'crop', product: 'Maize' },
-  { id: 'unit-3', farmId: 'farm-2', kind: 'crop', product: 'Cassava' },
-  { id: 'unit-4', farmId: 'farm-2', kind: 'poultry', product: 'Eggs' },
-  { id: 'unit-5', farmId: 'farm-2', kind: 'poultry', product: 'Eggs' },
+  {
+    name: 'Maize plot A',
+    areaHa: 2,
+    housing: '',
+    syncStatus: 'synced',
+    id: 'unit-1',
+    farmId: 'farm-1',
+    kind: 'crop',
+    product: 'Maize',
+  },
+  {
+    name: 'Maize plot B',
+    areaHa: 1,
+    housing: '',
+    syncStatus: 'synced',
+    id: 'unit-2',
+    farmId: 'farm-2',
+    kind: 'crop',
+    product: 'Maize',
+  },
+  {
+    name: 'Cassava plot C',
+    areaHa: 1.5,
+    housing: '',
+    syncStatus: 'synced',
+    id: 'unit-3',
+    farmId: 'farm-2',
+    kind: 'crop',
+    product: 'Cassava',
+  },
+  {
+    name: 'Layer house A',
+    areaHa: null,
+    housing: 'Deep litter',
+    syncStatus: 'synced',
+    id: 'unit-4',
+    farmId: 'farm-2',
+    kind: 'poultry',
+    product: 'Eggs',
+  },
+  {
+    name: 'Layer house B',
+    areaHa: null,
+    housing: 'Deep litter',
+    syncStatus: 'synced',
+    id: 'unit-5',
+    farmId: 'farm-2',
+    kind: 'poultry',
+    product: 'Eggs',
+  },
 ];
 export const cycles: Cycle[] = units.map((unit, index) => ({
   id: `cycle-${index + 1}`,
   unitId: unit.id,
   status: 'active',
+  name: unit.kind === 'crop' ? 'Current crop season' : 'Layer production group',
+  startDate: '',
+  expectedHarvest: '',
+  origin: unit.kind === 'poultry' ? 'Fictional opening flock' : '',
+  startingCount: unit.kind === 'poultry' ? (index === 3 ? 200 : 150) : null,
+  syncStatus: 'synced',
 }));
 export const outputs: Output[] = [
   { id: 'output-1', cycleId: 'cycle-1', quantity: 500_000, unit: 'g' },
@@ -151,3 +240,27 @@ export const allocations: Allocation[] = [
     quantity: 90,
   },
 ];
+
+// Create stable dates once at first launch; persisted records are never reseeded on reopen.
+export function createProgrammeData(now = new Date()): ProgrammeData {
+  const earlier = new Date(now.getTime() - 90 * 86400000).toISOString();
+  return {
+    farmers: farmers.map((farmer) => ({
+      ...farmer,
+      registeredAt: earlier,
+      authorisation: { ...farmer.authorisation, at: earlier },
+    })),
+    farms: farms.map((farm) => ({ ...farm })),
+    units: units.map((unit) => ({ ...unit })),
+    cycles: cycles.map((cycle) => ({
+      ...cycle,
+      startDate: earlier.slice(0, 10),
+    })),
+    outputs: outputs.map((output) => ({ ...output })),
+    receipts: receipts.map((receipt) => ({ ...receipt })),
+    batches: batches.map((batch) => ({ ...batch })),
+    allocations: allocations.map((allocation) => ({ ...allocation })),
+    duplicates: [],
+    enrolmentDrafts: {},
+  };
+}

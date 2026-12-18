@@ -1,5 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useRef, type ComponentRef } from 'react';
 import {
   AlertCircle,
   CalendarDays,
@@ -24,13 +25,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { batches, farmers } from '@/data/seed/programme';
+import { AppButton } from '@/components/AppButton';
+import { RegistryScreen } from '@/features/registry/RegistryScreen';
+import { useAgricultureStore } from '@/stores/agricultureStore';
 import {
   accountById,
   destinations,
   pathFor,
   roleNames,
   type Role,
+  type StaffAccount,
 } from '@/features/demo/accounts';
 import { ProgrammeOverview } from '@/features/intelligence/ProgrammeOverview';
 import { useSessionStore } from '@/stores/sessionStore';
@@ -55,42 +59,44 @@ function SectionContent({
   section,
   navigate,
   mobile,
+  account,
+  onNavigate,
 }: {
   role: Role;
   section: string;
   navigate: (section: string) => void;
   mobile: boolean;
+  account: StaffAccount;
+  onNavigate: () => void;
 }) {
+  const batches = useAgricultureStore((state) => state.data.batches);
   if (role === 'manager' && section === 'Overview')
     return <ProgrammeOverview openBatches={() => navigate('Batches')} />;
-
-  if ((role === 'manager' || role === 'supervisor') && section === 'Registry') {
+  if (
+    (role === 'field' && (section === 'Home' || section === 'Farmers')) ||
+    ((role === 'manager' || role === 'supervisor') && section === 'Registry')
+  ) {
     return (
-      <View
-        className={
-          mobile
-            ? 'rounded-xl border border-border bg-surface px-4'
-            : 'border-t border-border'
-        }
-      >
-        {farmers.map((farmer) => (
-          <View
-            key={farmer.id}
-            className={`min-h-20 justify-between border-b border-border py-4 ${mobile ? 'gap-2' : 'flex-row items-center'}`}
-          >
-            <View>
-              <Text className="font-jakarta-semibold text-body text-foreground">
-                {farmer.name}
-              </Text>
-              <Text className="font-jakarta-regular text-label text-muted-foreground">
-                {farmer.reference} · {farmer.kind}
-              </Text>
-            </View>
-            <Text className="font-jakarta-medium text-caption text-muted-foreground">
-              Fictional record
-            </Text>
-          </View>
-        ))}
+      <RegistryScreen
+        key={`${account.id}:${section}`}
+        account={account}
+        mobile={mobile}
+        home={section === 'Home'}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+  if (role === 'supervisor' && section === 'Reviews') {
+    return (
+      <View className="gap-4 rounded-xl border border-border bg-surface p-5">
+        <Text className="font-jakarta-semibold text-h3 text-primary">
+          Duplicate investigations
+        </Text>
+        <Text className="font-jakarta-regular text-body text-muted-foreground">
+          Inspect flagged enrolments in the registry. Field and output reviews
+          will be added in S03.
+        </Text>
+        <AppButton label="Open registry" onPress={() => navigate('Registry')} />
       </View>
     );
   }
@@ -160,6 +166,10 @@ export function WorkspaceScreen({
 }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const agricultureReady = useAgricultureStore((state) => state.ready);
+  const storageError = useAgricultureStore((state) => state.storageError);
+  const hydrateAgriculture = useAgricultureStore((state) => state.hydrate);
   const desktop = width >= 900;
   const { accountId, ready } = useSessionStore();
   const account = accountById(accountId);
@@ -176,6 +186,34 @@ export function WorkspaceScreen({
   if (!account) return <Redirect href="/" />;
   if (account.role !== role) return <Redirect href={pathFor(account.role)} />;
   if (!section) return <Redirect href={pathFor(role)} />;
+  if (!agricultureReady) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-background px-5">
+        {storageError ? (
+          <>
+            <Text
+              accessibilityRole="alert"
+              className="font-jakarta-medium text-body text-error"
+            >
+              {storageError}
+            </Text>
+            <AppButton
+              label="Retry loading records"
+              onPress={() => void hydrateAgriculture()}
+            />
+          </>
+        ) : (
+          <ActivityIndicator
+            color={tokens.colors.primary.DEFAULT}
+            accessibilityLabel="Loading local agricultural records"
+          />
+        )}
+      </SafeAreaView>
+    );
+  }
+  const registryScreen =
+    (role === 'field' && (section === 'Home' || section === 'Farmers')) ||
+    ((role === 'manager' || role === 'supervisor') && section === 'Registry');
 
   const navigate = (target: string) => router.replace(pathFor(role, target));
   const nav = destinations[role].map((item) => {
@@ -287,11 +325,13 @@ export function WorkspaceScreen({
             </Pressable>
           </View>
           <ScrollView
+            ref={scroll}
+            keyboardShouldPersistTaps="handled"
             className="flex-1"
             contentContainerClassName="mx-auto w-full max-w-7xl px-5 py-6 md:px-8 md:py-8"
             contentContainerStyle={{ flexGrow: 1 }}
           >
-            {section !== 'Overview' && (
+            {section !== 'Overview' && !registryScreen && (
               <View className="mb-7">
                 <Text
                   className={`font-jakarta-semibold text-overline uppercase ${desktop ? 'text-muted-foreground' : ''}`}
@@ -316,6 +356,10 @@ export function WorkspaceScreen({
               section={section}
               navigate={navigate}
               mobile={!desktop}
+              account={account}
+              onNavigate={() =>
+                scroll.current?.scrollTo({ y: 0, animated: false })
+              }
             />
           </ScrollView>
         </View>

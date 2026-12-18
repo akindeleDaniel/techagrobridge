@@ -2,6 +2,8 @@ import { ArrowUpRight } from 'lucide-react-native';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { getProgrammeMetrics } from '@/domain/programmeMetrics';
+import { sharedProgramme } from '@/domain/registryRules';
+import { useAgricultureStore } from '@/stores/agricultureStore';
 import tokens from '@/theme/tokens.json';
 
 const number = (value: number) => new Intl.NumberFormat('en-NG').format(value);
@@ -14,7 +16,8 @@ export function ProgrammeOverview({
   const { width } = useWindowDimensions();
   const wide = width >= 1280;
   const mobile = width < 900;
-  const metrics = getProgrammeMetrics();
+  const data = useAgricultureStore((state) => state.data);
+  const metrics = getProgrammeMetrics(sharedProgramme(data));
 
   return (
     <View className={mobile ? 'gap-5 pb-4' : 'gap-8 pb-10'}>
@@ -245,8 +248,8 @@ export function ProgrammeOverview({
       <Text
         className={`font-jakarta-regular text-caption ${mobile ? 'text-primary-foreground' : 'text-muted-foreground'}`}
       >
-        Figures are derived from linked fictional seed records. This baseline
-        does not show live sync or period trends.
+        Figures reflect shared fictional records stored on this device. No
+        remote synchronisation or live period trends.
       </Text>
     </View>
   );

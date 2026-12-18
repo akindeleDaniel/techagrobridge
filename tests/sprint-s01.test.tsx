@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react-native';
 import {
   allocations,
   batches,
+  createProgrammeData,
   cycles,
   farmers,
   farms,
@@ -22,6 +23,7 @@ import {
 } from '@/features/demo/accounts';
 import { ProgrammeOverview } from '@/features/intelligence/ProgrammeOverview';
 import { useSessionStore } from '@/stores/sessionStore';
+import { useAgricultureStore } from '@/stores/agricultureStore';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual(
@@ -94,7 +96,7 @@ describe('programme baseline', () => {
       ),
     ).toBe(true);
 
-    expect(getProgrammeMetrics()).toMatchObject({
+    expect(getProgrammeMetrics(createProgrammeData())).toMatchObject({
       farmers: 3,
       farms: 2,
       activeCycles: 5,
@@ -149,6 +151,12 @@ describe('programme baseline', () => {
   });
 
   it('renders the overview with visible batch conditions', async () => {
+    useAgricultureStore.setState({
+      data: createProgrammeData(),
+      ready: true,
+      busy: false,
+      storageError: null,
+    });
     await render(<ProgrammeOverview openBatches={() => {}} />);
     expect(screen.getByText('A clear view of the programme.')).toBeTruthy();
     expect(screen.getByText('BATCH-0002 · Cassava')).toBeTruthy();

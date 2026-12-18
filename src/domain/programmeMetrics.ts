@@ -1,15 +1,19 @@
-import {
-  allocations,
-  batches,
-  cycles,
-  farmers,
-  farms,
-  outputs,
-  receipts,
-  units,
-} from '@/data/seed/programme';
+import { createProgrammeData } from '@/data/seed/programme';
+import type { ProgrammeData } from '@/domain/registryModels';
 
-export function getProgrammeMetrics() {
+export function getProgrammeMetrics(
+  data: ProgrammeData = createProgrammeData(),
+) {
+  const {
+    allocations,
+    batches,
+    cycles,
+    farmers,
+    farms,
+    outputs,
+    receipts,
+    units,
+  } = data;
   const products = (['Maize', 'Cassava', 'Eggs'] as const).map((product) => {
     const productCycleIds = new Set(
       cycles

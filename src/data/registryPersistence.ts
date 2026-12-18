@@ -1,0 +1,165 @@
+import { z } from 'zod';
+import type { ProgrammeData } from '@/domain/registryModels';
+
+const id = z.string().min(1);
+const sync = z.enum(['queued', 'synced']);
+const product = z.enum(['Maize', 'Cassava', 'Eggs']);
+const kind = z.enum(['crop', 'livestock', 'mixed']);
+const text = z.string();
+const count = z.number().int().nonnegative();
+const area = z.number().positive().nullable();
+const enrolment = z.object({
+  eligible: z.boolean(),
+  authorised: z.boolean(),
+  name: text,
+  location: text,
+  phone: text,
+  kind: z.union([kind, z.literal('')]),
+});
+const audit = z.object({ actorId: id, at: text, reason: text });
+
+const dataset = z.object({
+  farmers: z.array(
+    z.object({
+      id,
+      reference: id,
+      name: text,
+      kind,
+      assignedTo: id,
+      location: text,
+      phone: text,
+      registeredAt: text,
+      authorisation: z.object({ actorId: id, at: text, purpose: text }),
+      syncStatus: sync,
+    }),
+  ),
+  farms: z.array(
+    z.object({
+      id,
+      farmerId: id,
+      name: text,
+      location: text,
+      areaHa: area,
+      latitude: z.number().nullable(),
+      longitude: z.number().nullable(),
+      accuracy: z.number().nullable(),
+      locationSource: z.enum(['not-recorded', 'demo']),
+      syncStatus: sync,
+    }),
+  ),
+  units: z.array(
+    z.object({
+      id,
+      farmId: id,
+      name: text,
+      kind: z.enum(['crop', 'poultry']),
+      product,
+      areaHa: area,
+      housing: text,
+      syncStatus: sync,
+    }),
+  ),
+  cycles: z.array(
+    z.object({
+      id,
+      unitId: id,
+      name: text,
+      status: z.enum(['active', 'closed']),
+      startDate: text,
+      expectedHarvest: text,
+      origin: text,
+      startingCount: count.nullable(),
+      syncStatus: sync,
+      pendingClose: z.boolean().optional(),
+    }),
+  ),
+  outputs: z.array(
+    z.object({ id, cycleId: id, quantity: count, unit: z.enum(['g', 'eggs']) }),
+  ),
+  receipts: z.array(
+    z.object({ id, outputId: id, received: count, accepted: count }),
+  ),
+  batches: z.array(
+    z.object({
+      id,
+      reference: id,
+      product,
+      status: z.enum(['ready', 'discrepancy', 'review-pending']),
+    }),
+  ),
+  allocations: z.array(
+    z.object({ id, batchId: id, receiptId: id, quantity: count }),
+  ),
+  duplicates: z.array(
+    z.object({
+      id,
+      actorId: id,
+      input: enrolment,
+      submittedAt: text,
+      matches: z.array(id),
+      status: z.enum([
+        'pending',
+        'distinct',
+        'same',
+        'clarification',
+        'registered',
+      ]),
+      decision: audit.optional(),
+      syncStatus: sync,
+    }),
+  ),
+  enrolmentDrafts: z.record(
+    z.string(),
+    z.object({ input: enrolment, step: z.number().int().min(0).max(2) }),
+  ),
+});
+const snapshot = z.object({ version: z.literal(1), data: dataset });
+
+export function decodeProgramme(raw: string): ProgrammeData {
+  const parsed = snapshot.parse(JSON.parse(raw));
+  const d = parsed.data;
+  const unique = (rows: { id: string }[]) =>
+    new Set(rows.map((r) => r.id)).size === rows.length;
+  const lists = [
+    d.farmers,
+    d.farms,
+    d.units,
+    d.cycles,
+    d.outputs,
+    d.receipts,
+    d.batches,
+    d.allocations,
+    d.duplicates,
+  ];
+  if (
+    !lists.every(unique) ||
+    d.farms.some((f) => !d.farmers.some((p) => p.id === f.farmerId)) ||
+    d.units.some((u) => !d.farms.some((f) => f.id === u.farmId)) ||
+    d.cycles.some((c) => !d.units.some((u) => u.id === c.unitId)) ||
+    d.outputs.some((o) => !d.cycles.some((c) => c.id === o.cycleId)) ||
+    d.receipts.some(
+      (r) =>
+        r.accepted > r.received || !d.outputs.some((o) => o.id === r.outputId),
+    ) ||
+    d.allocations.some(
+      (a) =>
+        !d.batches.some((b) => b.id === a.batchId) ||
+        !d.receipts.some(
+          (r) =>
+            r.id === a.receiptId && r.accepted === a.quantity && a.quantity > 0,
+        ),
+    ) ||
+    new Set(d.allocations.map((a) => a.receiptId)).size !==
+      d.allocations.length ||
+    d.units.some(
+      (u) =>
+        d.cycles.filter((c) => c.unitId === u.id && c.status === 'active')
+          .length > 1,
+    )
+  )
+    throw new Error('Stored registry relationships are invalid.');
+  return d;
+}
+export function encodeProgramme(data: ProgrammeData): string {
+  return JSON.stringify({ version: 1, data });
+}

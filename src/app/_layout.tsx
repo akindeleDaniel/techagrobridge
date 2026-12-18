@@ -8,13 +8,16 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import tokens from '@/theme/tokens.json';
+import { useAgricultureStore } from '@/stores/agricultureStore';
 import { useSessionStore } from '@/stores/sessionStore';
 
 export default function RootLayout() {
   const hydrate = useSessionStore((state) => state.hydrate);
+  const hydrateAgriculture = useAgricultureStore((state) => state.hydrate);
   useEffect(() => {
     void hydrate();
-  }, [hydrate]);
+    void hydrateAgriculture();
+  }, [hydrate, hydrateAgriculture]);
   const [fontsLoaded, fontError] = useFonts({
     [tokens.fonts
       .regular]: require('../../assets/fonts/PlusJakartaSans-Regular.ttf'),
