@@ -58,6 +58,26 @@ export type Output = {
   cycleId: string;
   quantity: number;
   unit: 'g' | 'eggs';
+  officerId?: string;
+  versions?: OutputVersion[];
+};
+export type OutputVersion = {
+  number: number;
+  date: string;
+  quantity: number;
+  entry: 'kg' | 'eggs' | 'trays';
+  enteredQuantity: string;
+  looseEggs: number;
+  capturedAt: string;
+  syncStatus: 'draft' | SyncStatus;
+  reviewStatus: 'pending' | 'queried' | 'accepted' | 'rejected';
+  correctionReason: string;
+  decision?: {
+    actorId: string;
+    at: string;
+    reason: string;
+    outcome: 'queried' | 'accepted' | 'rejected';
+  };
 };
 export type Receipt = {
   id: string;
@@ -100,6 +120,50 @@ export type DuplicateCase = {
 
 export type EnrolmentDraft = { input: EnrolmentInput; step: number };
 
+export type LivestockEvent = {
+  id: string;
+  kind: 'observed' | 'addition' | 'death' | 'removal' | 'transfer';
+  count: number;
+  reason: string;
+  targetCycleId: string;
+};
+
+export type VisitContent = {
+  date: string;
+  time: string;
+  visitType: string;
+  observations: string;
+  issues: string;
+  nextAction: string;
+  cropActivities: string[];
+  livestockEvents: LivestockEvent[];
+  evidence: { label: string; source: 'demo' }[];
+  location: { label: string; source: 'demo' | 'not-recorded' };
+};
+
+export type VisitVersion = {
+  number: number;
+  content: VisitContent;
+  capturedAt: string;
+  syncStatus: 'draft' | SyncStatus;
+  reviewStatus: 'pending' | 'queried' | 'accepted' | 'rejected';
+  assurance: 'declared' | 'captured' | 'reviewed';
+  correctionReason: string;
+  decision?: {
+    actorId: string;
+    at: string;
+    reason: string;
+    outcome: 'queried' | 'accepted' | 'rejected';
+  };
+};
+
+export type FieldVisit = {
+  id: string;
+  cycleId: string;
+  officerId: string;
+  versions: VisitVersion[];
+};
+
 export type ProgrammeData = {
   farmers: Farmer[];
   farms: Farm[];
@@ -111,6 +175,7 @@ export type ProgrammeData = {
   allocations: Allocation[];
   duplicates: DuplicateCase[];
   enrolmentDrafts: Record<string, EnrolmentDraft>;
+  visits: FieldVisit[];
 };
 
 export type RegistryActor = {

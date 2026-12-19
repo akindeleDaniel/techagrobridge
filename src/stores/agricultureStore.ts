@@ -7,6 +7,8 @@ import {
   applyRegistryCommand,
   type RegistryCommand,
 } from '@/domain/registryRules';
+import { applyFieldCommand, type FieldCommand } from '@/domain/fieldRules';
+import { applyOutputCommand, type OutputCommand } from '@/domain/outputRules';
 import { accountById } from '@/features/demo/accounts';
 import { useSessionStore } from './sessionStore';
 
@@ -24,7 +26,7 @@ type AgricultureState = {
   storageError: string | null;
   hydrate: () => Promise<void>;
   dispatch: (
-    command: RegistryCommand,
+    command: RegistryCommand | FieldCommand | OutputCommand,
     expectedAccountId: string,
   ) => Promise<ActionResult>;
 };
@@ -69,7 +71,54 @@ export const useAgricultureStore = create<AgricultureState>((set, get) => ({
       };
     let result: ReturnType<typeof applyRegistryCommand>;
     try {
-      result = applyRegistryCommand(get().data, actor, command);
+      if (command.type === 'saveVisit' || command.type === 'reviewVisit')
+        result = applyFieldCommand(get().data, actor, command);
+      else if (command.type === 'saveOutput' || command.type === 'reviewOutput')
+        result = applyOutputCommand(get().data, actor, command);
+      else {
+        result = applyRegistryCommand(get().data, actor, command);
+        if (command.type === 'sync') {
+          result = {
+            ...result,
+            data: {
+              ...result.data,
+              visits: result.data.visits.map((visit) =>
+                visit.officerId !== actor.id ||
+                !result.data.cycles.some(
+                  (cycle) =>
+                    cycle.id === visit.cycleId && cycle.syncStatus === 'synced',
+                )
+                  ? visit
+                  : {
+                      ...visit,
+                      versions: visit.versions.map((version) =>
+                        version.syncStatus === 'queued'
+                          ? { ...version, syncStatus: 'synced' as const }
+                          : version,
+                      ),
+                    },
+              ),
+              outputs: result.data.outputs.map((output) =>
+                output.officerId !== actor.id ||
+                !result.data.cycles.some(
+                  (cycle) =>
+                    cycle.id === output.cycleId &&
+                    cycle.syncStatus === 'synced',
+                )
+                  ? output
+                  : {
+                      ...output,
+                      versions: output.versions?.map((version) =>
+                        version.syncStatus === 'queued'
+                          ? { ...version, syncStatus: 'synced' as const }
+                          : version,
+                      ),
+                    },
+              ),
+            },
+          };
+        }
+      }
     } catch (error) {
       return {
         ok: false,

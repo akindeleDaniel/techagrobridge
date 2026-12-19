@@ -164,8 +164,30 @@ export function sharedProgramme(data: ProgrammeData): ProgrammeData {
     farms,
     units,
     cycles,
+    outputs: data.outputs
+      .filter((output) => cycles.some((cycle) => cycle.id === output.cycleId))
+      .map((output) =>
+        output.versions
+          ? {
+              ...output,
+              versions: output.versions.filter(
+                (version) => version.syncStatus === 'synced',
+              ),
+            }
+          : output,
+      )
+      .filter((output) => !output.versions || output.versions.length > 0),
     duplicates: data.duplicates.filter((d) => d.syncStatus === 'synced'),
     enrolmentDrafts: {},
+    visits: data.visits
+      .filter((visit) => cycles.some((cycle) => cycle.id === visit.cycleId))
+      .map((visit) => ({
+        ...visit,
+        versions: visit.versions.filter(
+          (version) => version.syncStatus === 'synced',
+        ),
+      }))
+      .filter((visit) => visit.versions.length > 0),
   };
 }
 
@@ -180,8 +202,10 @@ export function visibleRegistry(
       farms: [],
       units: [],
       cycles: [],
+      outputs: [],
       duplicates: [],
       enrolmentDrafts: {},
+      visits: [],
     };
   if (actor.role !== 'field') return sharedProgramme(data);
   const farmers = visibleFarmers(data, actor);
@@ -198,8 +222,16 @@ export function visibleRegistry(
     farms,
     units,
     cycles,
+    outputs: data.outputs.filter((output) =>
+      cycles.some((cycle) => cycle.id === output.cycleId),
+    ),
     duplicates: data.duplicates.filter((d) => d.actorId === actor.id),
     enrolmentDrafts: {},
+    visits: data.visits.filter(
+      (visit) =>
+        visit.officerId === actor.id &&
+        cycles.some((cycle) => cycle.id === visit.cycleId),
+    ),
   };
 }
 
@@ -214,7 +246,21 @@ export function registryQueueCount(data: ProgrammeData, actor: RegistryActor) {
       ...owned.duplicates,
     ].filter((item) => item.syncStatus === 'queued').length +
     owned.cycles.filter((c) => c.pendingClose && c.syncStatus === 'synced')
-      .length
+      .length +
+    owned.visits.reduce(
+      (sum, visit) =>
+        sum +
+        visit.versions.filter((version) => version.syncStatus === 'queued')
+          .length,
+      0,
+    ) +
+    owned.outputs.reduce(
+      (sum, output) =>
+        sum +
+        (output.versions?.filter((version) => version.syncStatus === 'queued')
+          .length ?? 0),
+      0,
+    )
   );
 }
 

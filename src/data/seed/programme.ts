@@ -262,5 +262,87 @@ export function createProgrammeData(now = new Date()): ProgrammeData {
     allocations: allocations.map((allocation) => ({ ...allocation })),
     duplicates: [],
     enrolmentDrafts: {},
+    visits: [
+      {
+        id: 'visit-1',
+        cycleId: 'cycle-1',
+        officerId: 'staff-daniel',
+        versions: [
+          {
+            number: 1,
+            capturedAt: earlier,
+            syncStatus: 'synced',
+            reviewStatus: 'accepted',
+            assurance: 'reviewed',
+            correctionReason: '',
+            decision: {
+              actorId: 'staff-ibrahim',
+              at: earlier,
+              reason: 'Routine visit reviewed.',
+              outcome: 'accepted',
+            },
+            content: {
+              date: earlier.slice(0, 10),
+              time: '09:00',
+              visitType: 'Routine',
+              observations: 'Maize stand inspected.',
+              issues: '',
+              nextAction: 'Revisit the plot.',
+              cropActivities: ['Crop inspection'],
+              livestockEvents: [],
+              evidence: [],
+              location: {
+                label: 'No location recorded',
+                source: 'not-recorded',
+              },
+            },
+          },
+        ],
+      },
+      {
+        id: 'visit-2',
+        cycleId: 'cycle-4',
+        officerId: 'staff-esther',
+        versions: [
+          {
+            number: 1,
+            capturedAt: earlier,
+            syncStatus: 'synced',
+            reviewStatus: 'queried',
+            assurance: 'reviewed',
+            correctionReason: '',
+            decision: {
+              actorId: 'staff-ibrahim',
+              at: earlier,
+              reason: 'Clarify the observed flock count.',
+              outcome: 'queried',
+            },
+            content: {
+              date: earlier.slice(0, 10),
+              time: '10:30',
+              visitType: 'Routine',
+              observations: 'Layer house inspected.',
+              issues: 'Count requires confirmation.',
+              nextAction: 'Confirm the observed count.',
+              cropActivities: [],
+              livestockEvents: [
+                {
+                  id: 'event-1',
+                  kind: 'observed',
+                  count: 200,
+                  reason: '',
+                  targetCycleId: '',
+                },
+              ],
+              evidence: [],
+              location: {
+                label: 'No location recorded',
+                source: 'not-recorded',
+              },
+            },
+          },
+        ],
+      },
+    ],
   };
 }

@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   AlertCircle,
   CalendarDays,
@@ -27,6 +27,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/AppButton';
 import { RegistryScreen } from '@/features/registry/RegistryScreen';
+import { FieldWorkspace } from '@/features/field/FieldWorkspace';
+import { OutputWorkspace } from '@/features/output/OutputWorkspace';
+import { Choice, Panel } from '@/features/registry/RegistryControls';
 import { useAgricultureStore } from '@/stores/agricultureStore';
 import {
   accountById,
@@ -54,6 +57,43 @@ const navigationIcons = {
   Reports: FileText,
 };
 
+function SupervisorReviews({
+  account,
+  mobile,
+  openRegistry,
+}: {
+  account: StaffAccount;
+  mobile: boolean;
+  openRegistry: () => void;
+}) {
+  const [type, setType] = useState<'visits' | 'outputs'>('visits');
+  return (
+    <View className="gap-5">
+      <Panel>
+        <Choice
+          label="Submission type"
+          value={type}
+          options={[
+            { value: 'visits', label: 'Field visits' },
+            { value: 'outputs', label: 'Agricultural outputs' },
+          ]}
+          onChange={setType}
+        />
+      </Panel>
+      {type === 'visits' ? (
+        <FieldWorkspace
+          account={account}
+          mobile={mobile}
+          reviews
+          openRegistry={openRegistry}
+        />
+      ) : (
+        <OutputWorkspace account={account} mobile={mobile} reviews />
+      )}
+    </View>
+  );
+}
+
 function SectionContent({
   role,
   section,
@@ -71,7 +111,24 @@ function SectionContent({
 }) {
   const batches = useAgricultureStore((state) => state.data.batches);
   if (role === 'manager' && section === 'Overview')
-    return <ProgrammeOverview openBatches={() => navigate('Batches')} />;
+    return (
+      <View className="gap-8">
+        <ProgrammeOverview openBatches={() => navigate('Batches')} />
+        <OutputWorkspace account={account} mobile={mobile} />
+      </View>
+    );
+  if (role === 'field' && section === 'Field Work')
+    return (
+      <FieldWorkspace key={account.id} account={account} mobile={mobile} />
+    );
+  if (role === 'field' && section === 'Outputs')
+    return (
+      <OutputWorkspace key={account.id} account={account} mobile={mobile} />
+    );
+  if (role === 'collection' && section === 'Collections')
+    return (
+      <OutputWorkspace key={account.id} account={account} mobile={mobile} />
+    );
   if (
     (role === 'field' && (section === 'Home' || section === 'Farmers')) ||
     ((role === 'manager' || role === 'supervisor') && section === 'Registry')
@@ -88,16 +145,12 @@ function SectionContent({
   }
   if (role === 'supervisor' && section === 'Reviews') {
     return (
-      <View className="gap-4 rounded-xl border border-border bg-surface p-5">
-        <Text className="font-jakarta-semibold text-h3 text-primary">
-          Duplicate investigations
-        </Text>
-        <Text className="font-jakarta-regular text-body text-muted-foreground">
-          Inspect flagged enrolments in the registry. Field and output reviews
-          will be added in S03.
-        </Text>
-        <AppButton label="Open registry" onPress={() => navigate('Registry')} />
-      </View>
+      <SupervisorReviews
+        key={account.id}
+        account={account}
+        mobile={mobile}
+        openRegistry={() => navigate('Registry')}
+      />
     );
   }
   if ((role === 'manager' || role === 'collection') && section === 'Batches') {
@@ -166,29 +219,36 @@ export function WorkspaceScreen({
 }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRefs = useRef<
+    Record<string, ComponentRef<typeof ScrollView> | null>
+  >({});
   const agricultureReady = useAgricultureStore((state) => state.ready);
   const storageError = useAgricultureStore((state) => state.storageError);
   const hydrateAgriculture = useAgricultureStore((state) => state.hydrate);
   const desktop = width >= 900;
   const { accountId, ready } = useSessionStore();
   const account = accountById(accountId);
-  const section = destinations[role].find(
+  const routeSection = destinations[role].find(
     (item) => item.toLowerCase().replaceAll(' ', '-') === sectionSlug,
   );
+  const section = routeSection;
 
   if (!ready)
     return (
-      <View className="flex-1 items-center justify-center bg-background">
+      <View
+        className={`flex-1 items-center justify-center ${desktop ? 'bg-background' : 'bg-primary'}`}
+      >
         <ActivityIndicator color={tokens.colors.primary.DEFAULT} />
       </View>
     );
   if (!account) return <Redirect href="/" />;
   if (account.role !== role) return <Redirect href={pathFor(account.role)} />;
-  if (!section) return <Redirect href={pathFor(role)} />;
+  if (!routeSection) return <Redirect href={pathFor(role)} />;
   if (!agricultureReady) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-background px-5">
+      <SafeAreaView
+        className={`flex-1 items-center justify-center gap-4 px-5 ${desktop ? 'bg-background' : 'bg-primary'}`}
+      >
         {storageError ? (
           <>
             <Text
@@ -211,11 +271,60 @@ export function WorkspaceScreen({
       </SafeAreaView>
     );
   }
-  const registryScreen =
-    (role === 'field' && (section === 'Home' || section === 'Farmers')) ||
-    ((role === 'manager' || role === 'supervisor') && section === 'Registry');
-
-  const navigate = (target: string) => router.replace(pathFor(role, target));
+  const navigate = (target: string) => {
+    if (target === section || !destinations[role].includes(target)) return;
+    router.setParams({ section: target.toLowerCase().replaceAll(' ', '-') });
+  };
+  const renderPage = (item: string) => {
+    const compactContent =
+      (role === 'field' &&
+        ['Home', 'Farmers', 'Field Work', 'Outputs'].includes(item)) ||
+      ((role === 'manager' || role === 'supervisor') && item === 'Registry') ||
+      (role === 'collection' && item === 'Collections') ||
+      (role === 'supervisor' && item === 'Reviews');
+    return (
+      <ScrollView
+        ref={(node) => {
+          scrollRefs.current[item] = node;
+        }}
+        keyboardShouldPersistTaps="handled"
+        className="flex-1"
+        contentContainerClassName="mx-auto w-full max-w-7xl px-5 py-6 md:px-8 md:py-8"
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        {item !== 'Overview' && !compactContent && (
+          <View className="mb-7">
+            <Text
+              className={`font-jakarta-semibold text-overline uppercase ${desktop ? 'text-muted-foreground' : ''}`}
+              style={desktop ? undefined : { color: '#D9EDAA' }}
+            >
+              {roleNames[role].toUpperCase()} WORKSPACE
+            </Text>
+            <Text
+              className={`mt-2 font-jakarta-bold text-h1 ${desktop ? 'text-primary' : 'text-primary-foreground'}`}
+            >
+              {item}
+            </Text>
+            <Text
+              className={`mt-2 font-jakarta-regular text-body ${desktop ? 'text-muted-foreground' : 'text-primary-foreground'}`}
+            >
+              {account.name} · {account.assignment}
+            </Text>
+          </View>
+        )}
+        <SectionContent
+          role={role}
+          section={item}
+          navigate={navigate}
+          mobile={!desktop}
+          account={account}
+          onNavigate={() =>
+            scrollRefs.current[item]?.scrollTo({ y: 0, animated: false })
+          }
+        />
+      </ScrollView>
+    );
+  };
   const nav = destinations[role].map((item) => {
     const selected = item === section;
     const Icon = navigationIcons[item as keyof typeof navigationIcons] ?? Home;
@@ -255,7 +364,12 @@ export function WorkspaceScreen({
       <StatusBar style={desktop ? 'dark' : 'light'} />
       <View
         className="flex-1"
-        style={{ flexDirection: desktop ? 'row' : 'column' }}
+        style={{
+          flexDirection: desktop ? 'row' : 'column',
+          backgroundColor: desktop
+            ? tokens.colors.background
+            : tokens.colors.primary.DEFAULT,
+        }}
       >
         {desktop && (
           <View className="w-60 justify-between bg-primary px-4 py-6">
@@ -324,44 +438,9 @@ export function WorkspaceScreen({
               />
             </Pressable>
           </View>
-          <ScrollView
-            ref={scroll}
-            keyboardShouldPersistTaps="handled"
-            className="flex-1"
-            contentContainerClassName="mx-auto w-full max-w-7xl px-5 py-6 md:px-8 md:py-8"
-            contentContainerStyle={{ flexGrow: 1 }}
-          >
-            {section !== 'Overview' && !registryScreen && (
-              <View className="mb-7">
-                <Text
-                  className={`font-jakarta-semibold text-overline uppercase ${desktop ? 'text-muted-foreground' : ''}`}
-                  style={desktop ? undefined : { color: '#D9EDAA' }}
-                >
-                  {roleNames[role].toUpperCase()} WORKSPACE
-                </Text>
-                <Text
-                  className={`mt-2 font-jakarta-bold text-h1 ${desktop ? 'text-primary' : 'text-primary-foreground'}`}
-                >
-                  {section}
-                </Text>
-                <Text
-                  className={`mt-2 font-jakarta-regular text-body ${desktop ? 'text-muted-foreground' : 'text-primary-foreground'}`}
-                >
-                  {account.name} · {account.assignment}
-                </Text>
-              </View>
-            )}
-            <SectionContent
-              role={role}
-              section={section}
-              navigate={navigate}
-              mobile={!desktop}
-              account={account}
-              onNavigate={() =>
-                scroll.current?.scrollTo({ y: 0, animated: false })
-              }
-            />
-          </ScrollView>
+          <View key={section} className="flex-1">
+            {renderPage(routeSection)}
+          </View>
         </View>
       </View>
       {!desktop && (

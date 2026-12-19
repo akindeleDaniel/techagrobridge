@@ -1,6 +1,6 @@
 import { Plus, Sprout, Users, MapPin, RefreshCw } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AppButton } from '@/components/AppButton';
 import type { DuplicateCase, FarmerKind } from '@/domain/registryModels';
@@ -48,6 +48,44 @@ const filters: { value: Filter; label: string }[] = [
   { value: 'livestock', label: 'Livestock' },
   { value: 'mixed', label: 'Mixed' },
 ];
+
+function ClassificationFilter({
+  value,
+  onChange,
+}: {
+  value: Filter;
+  onChange: (value: Filter) => void;
+}) {
+  return (
+    <View className="gap-2">
+      <Text className="font-jakarta-medium text-label text-foreground">
+        Classification
+      </Text>
+      <View className="flex-row gap-2">
+        {filters.map((option) => (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected: value === option.value }}
+            onPress={() => onChange(option.value)}
+            className={`min-h-[44px] min-w-0 items-center justify-center rounded-lg border border-border-interactive px-1 py-2 ${value === option.value ? 'bg-secondary' : 'bg-background'}`}
+            style={{ flex: option.value === 'livestock' ? 1.6 : 1 }}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+              className={`text-center font-jakarta-medium text-label ${value === option.value ? 'text-primary' : 'text-foreground'}`}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 function DuplicateDecision({
   item,
@@ -282,18 +320,12 @@ export function RegistryScreen({
             }
           />
           {field && (
-            <View className="flex-row items-center gap-3">
-              <Plus size={20} color={tokens.colors.primary.DEFAULT} />
-              <View className="flex-1">
-                <AppButton
-                  label={
-                    draft ? 'Resume enrolment / register' : 'Register farmer'
-                  }
-                  variant="accent"
-                  onPress={() => go({ type: 'enrol' })}
-                />
-              </View>
-            </View>
+            <AppButton
+              label={draft ? 'Resume enrolment / register' : 'Register farmer'}
+              icon={<Plus size={20} color={tokens.colors.accent.foreground} />}
+              variant="accent"
+              onPress={() => go({ type: 'enrol' })}
+            />
           )}
           <Field
             label="Search farmers"
@@ -301,12 +333,7 @@ export function RegistryScreen({
             onChange={setSearch}
             placeholder="Name, reference or community"
           />
-          <Choice<Filter>
-            label="Classification"
-            value={filter}
-            options={filters}
-            onChange={setFilter}
-          />
+          <ClassificationFilter value={filter} onChange={setFilter} />
           <Text className="font-jakarta-medium text-caption text-muted-foreground">
             {shown.length} of {view.farmers.length} farmers
           </Text>

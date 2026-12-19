@@ -1,5 +1,6 @@
 import { createProgrammeData } from '@/data/seed/programme';
 import type { ProgrammeData } from '@/domain/registryModels';
+import { effectiveOutputVersion } from '@/domain/outputRules';
 
 export function getProgrammeMetrics(
   data: ProgrammeData = createProgrammeData(),
@@ -41,7 +42,12 @@ export function getProgrammeMetrics(
       declared: displayQuantity(
         outputs
           .filter((output) => productCycleIds.has(output.cycleId))
-          .reduce((sum, output) => sum + output.quantity, 0),
+          .reduce(
+            (sum, output) =>
+              sum +
+              (effectiveOutputVersion(data, output, 'reported')?.quantity ?? 0),
+            0,
+          ),
       ),
       received: displayQuantity(
         productReceipts.reduce((sum, receipt) => sum + receipt.received, 0),

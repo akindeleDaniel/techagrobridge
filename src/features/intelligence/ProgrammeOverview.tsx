@@ -141,7 +141,7 @@ export function ProgrammeOverview({
               </Text>
             </View>
             <Text className="font-jakarta-regular text-caption text-muted-foreground">
-              Pilot baseline
+              Shared local records
             </Text>
           </View>
           <Text className="mt-3 font-jakarta-regular text-label text-muted-foreground">
