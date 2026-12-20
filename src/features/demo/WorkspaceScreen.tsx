@@ -30,12 +30,12 @@ import { AppButton } from '@/components/AppButton';
 import { RegistryScreen } from '@/features/registry/RegistryScreen';
 import { FieldWorkspace } from '@/features/field/FieldWorkspace';
 import { OutputWorkspace } from '@/features/output/OutputWorkspace';
+import { BatchWorkspace } from '@/features/batches/BatchWorkspace';
 import { CollectionWorkspace } from '@/features/collection/CollectionWorkspace';
 import {
   Choice,
   Panel,
   RegisterPanel,
-  MobileRecordDivider,
 } from '@/features/registry/RegistryControls';
 import {
   MobileListingContext,
@@ -145,7 +145,6 @@ function SectionContent({
   account: StaffAccount;
   onNavigate: () => void;
 }) {
-  const batches = useAgricultureStore((state) => state.data.batches);
   if (role === 'manager' && section === 'Overview')
     return mobile ? (
       <OutputWorkspace
@@ -208,88 +207,15 @@ function SectionContent({
       />
     );
   }
-  if ((role === 'manager' || role === 'collection') && section === 'Batches') {
-    if (mobile)
-      return (
-        <RegisterPanel mobile={mobile} icon={Boxes}>
-          {batches.map((batch, index) => {
-            const color =
-              batch.status === 'ready'
-                ? tokens.colors.success.DEFAULT
-                : tokens.colors.warning.DEFAULT;
-            return (
-              <View
-                key={batch.id}
-                className="relative min-h-20 flex-row items-center gap-3 py-2"
-              >
-                <View className="h-10 w-10 items-center justify-center rounded-lg bg-muted">
-                  <Boxes
-                    size={20}
-                    color={tokens.colors.primary.DEFAULT}
-                    strokeWidth={1.8}
-                  />
-                </View>
-                <View className="min-w-0 flex-1 gap-1">
-                  <Text className="font-jakarta-semibold text-label text-foreground">
-                    {batch.reference}
-                  </Text>
-                  <Text className="font-jakarta-regular text-caption text-muted-foreground">
-                    {batch.product}
-                  </Text>
-                  <View className="flex-row items-center gap-1">
-                    <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: color,
-                      }}
-                    />
-                    <Text
-                      className="min-w-0 flex-1 font-jakarta-medium text-caption"
-                      style={{ color }}
-                    >
-                      {batch.status === 'ready'
-                        ? 'Ready for closure review'
-                        : batch.status === 'discrepancy'
-                          ? 'Discrepancy'
-                          : 'Review pending'}
-                    </Text>
-                  </View>
-                </View>
-                <MobileRecordDivider isLast={index === batches.length - 1} />
-              </View>
-            );
-          })}
-        </RegisterPanel>
-      );
+  if ((role === 'manager' || role === 'collection') && section === 'Batches')
     return (
-      <View className={mobile ? 'bg-surface' : 'border-t border-border'}>
-        {batches.map((batch) => (
-          <View
-            key={batch.id}
-            className={`min-h-20 justify-between border-b border-border py-4 ${mobile ? 'gap-2' : 'flex-row items-center'}`}
-          >
-            <View>
-              <Text className="font-jakarta-semibold text-body text-foreground">
-                {batch.reference}
-              </Text>
-              <Text className="font-jakarta-regular text-label text-muted-foreground">
-                {batch.product}
-              </Text>
-            </View>
-            <Text className="font-jakarta-medium text-label text-primary">
-              {batch.status === 'ready'
-                ? 'Ready for closure review'
-                : batch.status === 'discrepancy'
-                  ? 'Discrepancy'
-                  : 'Review pending'}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <BatchWorkspace
+        key={account.id}
+        account={account}
+        mobile={mobile}
+        onNavigate={onNavigate}
+      />
     );
-  }
 
   const copy: Record<Role, string> = {
     field:

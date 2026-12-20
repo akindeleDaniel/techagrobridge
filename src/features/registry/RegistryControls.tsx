@@ -296,6 +296,12 @@ export function Status({
     queried: 'Queried',
     rejected: 'Rejected',
     draft: 'Draft',
+    open: 'Open',
+    reconciled: 'Reconciled',
+    'batch-closed': 'Closed',
+    ready: 'Ready for closure review',
+    discrepancy: 'Discrepancy',
+    'review-pending': 'Review pending',
   };
   if (register || form || compact) {
     const tone = [
@@ -304,11 +310,21 @@ export function Status({
       'distinct',
       'accepted',
       'registered',
+      'reconciled',
+      'ready',
+      'batch-closed',
     ].includes(value)
       ? 'success'
       : ['rejected', 'same'].includes(value)
         ? 'error'
-        : ['queued', 'pending', 'queried', 'clarification'].includes(value)
+        : [
+              'queued',
+              'pending',
+              'queried',
+              'clarification',
+              'discrepancy',
+              'review-pending',
+            ].includes(value)
           ? 'warning'
           : 'muted';
     const color =
