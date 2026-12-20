@@ -1,4 +1,13 @@
-import { Plus, Sprout, Users, MapPin, RefreshCw } from 'lucide-react-native';
+import { MobileFormScope, FormPair } from './MobileForm';
+import { useMobileHeader } from './MobileListingContext';
+import {
+  Plus,
+  Sprout,
+  Users,
+  MapPin,
+  RefreshCw,
+  UserRoundSearch,
+} from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -13,6 +22,7 @@ import {
 import type { StaffAccount } from '@/features/demo/accounts';
 import { useAgricultureStore } from '@/stores/agricultureStore';
 import tokens from '@/theme/tokens.json';
+import { RegisterTools } from './RegisterTools';
 import { EnrolmentWizard } from './EnrolmentWizard';
 import { ProductionForm } from './ProductionForm';
 import {
@@ -24,6 +34,7 @@ import {
   Notice,
   Panel,
   RecordRow,
+  RegisterPanel,
   Status,
 } from './RegistryControls';
 
@@ -184,9 +195,17 @@ export function RegistryScreen({
     if (result.ok) onNavigate();
   }
 
-  const back = (label: string, next: Page) => (
-    <BackLink label={label} onPress={() => go(next)} inverse={mobile} />
-  );
+  const back = (label: string, next: Page) =>
+    mobile &&
+    !['home', 'directory', 'duplicates'].includes(page.type) ? null : (
+      <BackLink
+        label={label}
+        onPress={() => go(next)}
+        inverse={
+          mobile && page.type !== 'duplicates' && page.type !== 'directory'
+        }
+      />
+    );
   const queue =
     field && queued > 0 ? (
       <Panel>
@@ -310,15 +329,17 @@ export function RegistryScreen({
     content = (
       <>
         {home && back('Field home', { type: 'home' })}
-        <Panel>
-          <Heading
-            title={field ? 'My farmers' : 'Farmer registry'}
-            description={
-              field
-                ? 'Assigned records, including local submissions.'
-                : 'Shared programme records. Read-only in this workspace.'
-            }
-          />
+        <RegisterPanel mobile={mobile} icon={Users}>
+          {!mobile && (
+            <Heading
+              title={field ? 'My farmers' : 'Farmer registry'}
+              description={
+                field
+                  ? 'Assigned records, including local submissions.'
+                  : 'Shared programme records. Read-only in this workspace.'
+              }
+            />
+          )}
           {field && (
             <AppButton
               label={draft ? 'Resume enrolment / register' : 'Register farmer'}
@@ -327,19 +348,39 @@ export function RegistryScreen({
               onPress={() => go({ type: 'enrol' })}
             />
           )}
-          <Field
-            label="Search farmers"
-            value={search}
-            onChange={setSearch}
-            placeholder="Name, reference or community"
-          />
-          <ClassificationFilter value={filter} onChange={setFilter} />
+          {mobile ? (
+            <RegisterTools
+              title="Farmers"
+              search={search}
+              onSearch={setSearch}
+              searchLabel="Search farmers"
+              placeholder="Name, reference or community"
+              value={filter}
+              options={filters}
+              onChange={(value) => setFilter(value as Filter)}
+              filterLabel="Classification"
+              allLabel="All classifications"
+            />
+          ) : (
+            <>
+              {' '}
+              <Field
+                label="Search farmers"
+                value={search}
+                onChange={setSearch}
+                placeholder="Name, reference or community"
+              />
+              <ClassificationFilter value={filter} onChange={setFilter} />
+            </>
+          )}
+
           <Text className="font-jakarta-medium text-caption text-muted-foreground">
             {shown.length} of {view.farmers.length} farmers
           </Text>
-          {shown.map((f) => (
+          {shown.map((f, index) => (
             <RecordRow
               key={f.id}
+              isLast={index === shown.length - 1}
               title={f.name}
               subtitle={`${f.reference} · ${kindLabels[f.kind]} · ${f.location}`}
               trailing={<Status value={f.syncStatus} />}
@@ -358,13 +399,14 @@ export function RegistryScreen({
               onPress={() => go({ type: 'duplicates' })}
             />
           )}
-        </Panel>
+        </RegisterPanel>
         {queue}
       </>
     );
   } else if (page.type === 'enrol' && field) {
     content = (
       <EnrolmentWizard
+        mobile={mobile}
         draft={draft}
         busy={busy}
         onSave={(value) =>
@@ -399,16 +441,35 @@ export function RegistryScreen({
                 </Text>
               </View>
               <View className="flex-1">
-                <Heading title={farmer.name} description={farmer.reference} />
+                <Heading
+                  primary
+                  title={farmer.name}
+                  description={farmer.reference}
+                />
               </View>
             </View>
             <Status value={farmer.syncStatus} />
-            <Detail label="Classification" value={kindLabels[farmer.kind]} />
+            {mobile ? (
+              <FormPair>
+                <Detail
+                  label="Classification"
+                  value={kindLabels[farmer.kind]}
+                />
+                <Detail
+                  label="Demo contact"
+                  value={farmer.phone || 'Not recorded'}
+                />
+              </FormPair>
+            ) : (
+              <Detail label="Classification" value={kindLabels[farmer.kind]} />
+            )}
             <Detail label="Location" value={farmer.location} />
-            <Detail
-              label="Demo contact"
-              value={farmer.phone || 'Not recorded'}
-            />
+            {!mobile && (
+              <Detail
+                label="Demo contact"
+                value={farmer.phone || 'Not recorded'}
+              />
+            )}
             <Detail
               label="Authorisation"
               value={`Recorded for ${farmer.authorisation.purpose.toLowerCase()}`}
@@ -427,7 +488,7 @@ export function RegistryScreen({
               <RecordRow
                 key={farm.id}
                 title={farm.name}
-                subtitle={`${farm.location} · ${view.units.filter((u) => u.farmId === farm.id).length} production units`}
+                subtitle={`${farm.location} · ${view.units.filter((u) => u.farmId === farm.id).length} production ${view.units.filter((u) => u.farmId === farm.id).length === 1 ? 'unit' : 'units'}`}
                 trailing={<Status value={farm.syncStatus} />}
                 onPress={() => go({ type: 'farm', id: farm.id })}
               />
@@ -461,15 +522,17 @@ export function RegistryScreen({
             id: farm.farmerId,
           })}
           <Panel>
-            <Heading title={farm.name} description={farmer?.name} />
+            <Heading primary title={farm.name} description={farmer?.name} />
             <Status value={farm.syncStatus} />
-            <Detail label="Location" value={farm.location} />
-            <Detail
-              label="Farm area"
-              value={
-                farm.areaHa === null ? 'Not recorded' : `${farm.areaHa} ha`
-              }
-            />
+            <FormPair stacked={farm.location.length > 24}>
+              <Detail label="Location" value={farm.location} />
+              <Detail
+                label="Farm area"
+                value={
+                  farm.areaHa === null ? 'Not recorded' : `${farm.areaHa} ha`
+                }
+              />
+            </FormPair>
             <Detail
               label="GPS"
               value={
@@ -525,17 +588,24 @@ export function RegistryScreen({
           })}
           <Panel>
             <Heading
+              primary
               title={unit.name}
               description={
                 unit.kind === 'crop' ? 'Crop plot' : 'Livestock enterprise'
               }
             />
             <Status value={unit.syncStatus} />
-            <Detail label="Product" value={unit.product} />
-            <Detail
-              label={unit.kind === 'crop' ? 'Plot area' : 'Housing system'}
-              value={unit.kind === 'crop' ? `${unit.areaHa} ha` : unit.housing}
-            />
+            <FormPair
+              stacked={unit.kind === 'poultry' && unit.housing.length > 24}
+            >
+              <Detail label="Product" value={unit.product} />
+              <Detail
+                label={unit.kind === 'crop' ? 'Plot area' : 'Housing system'}
+                value={
+                  unit.kind === 'crop' ? `${unit.areaHa} ha` : unit.housing
+                }
+              />
+            </FormPair>
           </Panel>
           <Panel>
             <Heading
@@ -675,14 +745,15 @@ export function RegistryScreen({
     content = (
       <>
         {back('Farmer registry', { type: 'directory' })}
-        <Panel>
+        <RegisterPanel mobile={mobile} icon={UserRoundSearch}>
           <Heading
             title="Duplicate investigations"
             description="Potential matches require human review. Profiles are never automatically merged."
           />
-          {view.duplicates.map((item) => (
+          {view.duplicates.map((item, index) => (
             <RecordRow
               key={item.id}
+              isLast={index === view.duplicates.length - 1}
               title={item.input.name}
               subtitle={`${item.input.location} · ${item.submittedAt.slice(0, 10)}`}
               trailing={<Status value={item.status} />}
@@ -694,7 +765,7 @@ export function RegistryScreen({
               No duplicate investigations.
             </Text>
           )}
-        </Panel>
+        </RegisterPanel>
         {queue}
       </>
     );
@@ -773,21 +844,68 @@ export function RegistryScreen({
       );
   }
 
+  const formActive =
+    mobile && !['home', 'directory', 'duplicates'].includes(page.type);
+  const formTitle =
+    page.type === 'enrol'
+      ? 'Enrol a farmer'
+      : page.type === 'newFarm'
+        ? 'Register farm'
+        : page.type === 'newUnit'
+          ? 'Add production unit'
+          : page.type === 'newCycle'
+            ? 'Start production cycle'
+            : page.type === 'case'
+              ? 'Duplicate investigation'
+              : page.type === 'farmer'
+                ? 'Farmer details'
+                : page.type === 'farm'
+                  ? 'Farm details'
+                  : 'Production unit details';
+  const headerBack =
+    page.type === 'farmer'
+      ? () => go({ type: 'directory' })
+      : page.type === 'farm'
+        ? () =>
+            go({
+              type: 'farmer',
+              id:
+                view.farms.find((farm) => farm.id === page.id)?.farmerId ?? '',
+            })
+        : page.type === 'unit'
+          ? () =>
+              go({
+                type: 'farm',
+                id:
+                  view.units.find((unit) => unit.id === page.id)?.farmId ?? '',
+              })
+          : page.type === 'case'
+            ? () => go({ type: 'duplicates' })
+            : undefined;
+  useMobileHeader(formActive ? formTitle : null, headerBack);
   return (
-    <View className="gap-5 pb-8">
-      {feedback && <Notice message={feedback.message} error={feedback.error} />}
-      {content ?? (
-        <Panel>
-          <Heading
-            title="Record unavailable"
-            description="This record is not visible to the current account."
-          />
-          <AppButton
-            label="Return to registry"
-            onPress={() => go({ type: 'directory' })}
-          />
-        </Panel>
-      )}
-    </View>
+    <MobileFormScope
+      active={formActive}
+      title={formTitle}
+      error={feedback?.error ? feedback.message : ''}
+    >
+      <View className="gap-5 pb-8">
+        {feedback && (
+          <Notice message={feedback.message} error={feedback.error} />
+        )}
+        {content ?? (
+          <Panel>
+            <Heading
+              title="Record unavailable"
+              description="This record is not visible to the current account."
+            />
+            <AppButton
+              label="Return to registry"
+              onPress={() => go({ type: 'directory' })}
+            />
+          </Panel>
+        )}
+      </View>
+    </MobileFormScope>
   );
 }

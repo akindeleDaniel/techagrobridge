@@ -177,6 +177,9 @@ export function sharedProgramme(data: ProgrammeData): ProgrammeData {
           : output,
       )
       .filter((output) => !output.versions || output.versions.length > 0),
+    receipts: data.receipts.filter(
+      (receipt) => (receipt.syncStatus ?? 'synced') === 'synced',
+    ),
     duplicates: data.duplicates.filter((d) => d.syncStatus === 'synced'),
     enrolmentDrafts: {},
     visits: data.visits

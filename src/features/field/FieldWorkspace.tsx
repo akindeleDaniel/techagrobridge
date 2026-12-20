@@ -1,3 +1,8 @@
+import { MobileFormScope, FormPair } from '@/features/registry/MobileForm';
+import { useMobileHeader } from '@/features/registry/MobileListingContext';
+import { CalendarDays, Plus } from 'lucide-react-native';
+import tokens from '@/theme/tokens.json';
+import { RegisterTools } from '@/features/registry/RegisterTools';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
@@ -22,6 +27,7 @@ import {
   Notice,
   Panel,
   RecordRow,
+  RegisterPanel,
   Status,
 } from '@/features/registry/RegistryControls';
 import { useAgricultureStore } from '@/stores/agricultureStore';
@@ -196,493 +202,569 @@ export function FieldWorkspace({
     );
   });
 
+  const formTitle =
+    mode === 'detail'
+      ? 'Visit details'
+      : selectedId
+        ? 'Visit correction or draft'
+        : 'Create field visit';
+  useMobileHeader(mobile && mode !== 'list' ? formTitle : null, () => {
+    setMode(mode === 'form' && selectedId ? 'detail' : 'list');
+    setMessage('');
+  });
   return (
-    <View className="gap-5 pb-8">
-      {mode !== 'list' && (
-        <BackLink
-          label={
-            mode === 'form' && selectedId
-              ? 'Visit details'
-              : reviews
-                ? 'Reviews'
-                : 'Field work'
-          }
-          onPress={() => {
-            setMode(mode === 'form' && selectedId ? 'detail' : 'list');
-            setMessage('');
-          }}
-          inverse={mobile}
-        />
-      )}
-      {message && <Notice message={message} error={error} />}
-      {mode === 'list' && (
-        <Panel>
-          <Heading title={reviews ? 'Submission reviews' : 'Field visits'} />
-          {!reviews && (
-            <AppButton
-              label="Create visit"
-              variant="accent"
-              onPress={() => begin()}
-            />
-          )}
-          {reviews && (
-            <AppButton
-              label="Duplicate investigations"
-              variant="outline"
-              onPress={openRegistry ?? (() => undefined)}
-            />
-          )}
-          <Field
-            label="Search visits"
-            value={search}
-            onChange={setSearch}
-            placeholder="Farmer, cycle or visit reference"
-          />
-          <StatusFilter
-            value={filter}
-            options={
-              reviews
-                ? [
-                    { value: 'pending', label: 'Pending' },
-                    { value: 'queried', label: 'Queries' },
-                    { value: 'history', label: 'History' },
-                  ]
-                : [
-                    { value: 'all', label: 'All' },
-                    { value: 'draft', label: 'Drafts' },
-                    { value: 'queued', label: 'Queued' },
-                    { value: 'pending', label: 'Pending' },
-                    { value: 'queried', label: 'Queried' },
-                    { value: 'history', label: 'History' },
-                  ]
+    <MobileFormScope
+      active={mobile && mode !== 'list'}
+      title={formTitle}
+      error={error ? message : ''}
+    >
+      <View className="gap-5 pb-8">
+        {mode !== 'list' && !mobile && (
+          <BackLink
+            label={
+              mode === 'form' && selectedId
+                ? 'Visit details'
+                : reviews
+                  ? 'Reviews'
+                  : 'Field work'
             }
-            onChange={setFilter}
+            onPress={() => {
+              setMode(mode === 'form' && selectedId ? 'detail' : 'list');
+              setMessage('');
+            }}
+            inverse={mobile}
           />
-          {filtered.length ? (
-            filtered.map((visit) => (
-              <RecordRow
-                key={visit.id}
-                title={cycleTitle(visit.cycleId)}
-                subtitle={`${visit.id} · ${latestVersion(visit).content.date} · ${latestVersion(visit).content.visitType}`}
-                trailing={<Status value={status(visit)} />}
-                onPress={() => {
-                  setSelectedId(visit.id);
-                  setMode('detail');
-                  setMessage('');
-                }}
-              />
-            ))
-          ) : (
-            <Text className="font-jakarta-regular text-label text-muted-foreground">
-              {visits.length === 0
-                ? 'No field visits recorded yet.'
-                : 'No visits match this search or status.'}
-            </Text>
-          )}
-        </Panel>
-      )}
-      {mode === 'detail' && selected && selectedVersion && (
-        <>
-          <Panel>
-            <Heading
-              title={cycleTitle(selected.cycleId)}
-              description={`${selected.id} · ${selectedVersion.content.date} ${selectedVersion.content.time}`}
-            />
-            <View className="flex-row flex-wrap gap-2">
-              <Status value={selectedVersion.syncStatus} />
-              <Status value={selectedVersion.reviewStatus} />
-              <Status value={selectedVersion.assurance} />
-            </View>
-            {selectedVersion.decision && (
-              <Notice
-                message={`${selectedVersion.decision.outcome}: ${selectedVersion.decision.reason}`}
+        )}
+        {message && <Notice message={message} error={error} />}
+        {mode === 'list' && (
+          <RegisterPanel mobile={mobile} icon={CalendarDays}>
+            {!mobile && (
+              <Heading
+                title={reviews ? 'Submission reviews' : 'Field visits'}
               />
             )}
-            <Detail
-              label="Visit type"
-              value={selectedVersion.content.visitType}
-            />
-            <Detail
-              label="Observations"
-              value={selectedVersion.content.observations}
-            />
-            <Detail
-              label="Issues"
-              value={selectedVersion.content.issues || 'None recorded'}
-            />
-            <Detail
-              label="Next action"
-              value={selectedVersion.content.nextAction}
-            />
-            {selectedVersion.content.cropActivities.map((activity, index) => (
-              <Detail
-                key={index}
-                label={`Crop activity ${index + 1}`}
-                value={activity}
-              />
-            ))}
-            {selectedVersion.content.livestockEvents.map((event) => (
-              <Detail
-                key={event.id}
-                label={
-                  event.kind === 'transfer'
-                    ? 'Transfer · outgoing and incoming'
-                    : event.kind
+            {!reviews && (
+              <AppButton
+                label="Create visit"
+                variant="accent"
+                icon={
+                  mobile ? (
+                    <Plus size={20} color={tokens.colors.accent.foreground} />
+                  ) : undefined
                 }
-                value={`${event.count}${event.reason ? ` · ${event.reason}` : ''}${event.kind === 'transfer' ? ` · to ${cycleTitle(event.targetCycleId)}` : ''}`}
+                onPress={() => begin()}
               />
-            ))}
-            {unitFor(selected.cycleId)?.kind === 'poultry' && (
-              <>
-                <Detail
-                  label="Reported population"
-                  value={String(population(data, selected.cycleId, 'reported'))}
-                />
-                <Detail
-                  label="Accepted population"
-                  value={String(population(data, selected.cycleId, 'accepted'))}
-                />
-                {selectedVersion.content.livestockEvents
-                  .filter(
-                    (event) =>
-                      event.kind === 'observed' &&
-                      event.count !==
-                        population(data, selected.cycleId, 'reported'),
-                  )
-                  .map((event) => (
-                    <Notice
-                      key={event.id}
-                      message={`Observed ${event.count}; reported derived population ${population(data, selected.cycleId, 'reported')}. Discrepancy requires review.`}
-                    />
-                  ))}
-              </>
             )}
-            <Detail
-              label="Demonstration evidence"
-              value={
-                selectedVersion.content.evidence.length
-                  ? selectedVersion.content.evidence
-                      .map((e) => e.label)
-                      .join(', ')
-                  : 'No approved demonstration evidence asset available'
-              }
-            />
-            <Detail
-              label="Location"
-              value={selectedVersion.content.location.label}
-            />
-            {!reviews &&
-              (selectedVersion.syncStatus === 'draft' ||
-                (selectedVersion.reviewStatus === 'queried' &&
-                  selectedVersion.syncStatus === 'synced')) && (
-                <AppButton
-                  label={
-                    selectedVersion.syncStatus === 'draft'
-                      ? 'Resume draft'
-                      : 'Respond with correction'
-                  }
-                  onPress={() => begin(selected)}
-                />
-              )}
-            {reviews &&
-              selectedVersion.syncStatus === 'synced' &&
-              selectedVersion.reviewStatus === 'pending' && (
-                <>
-                  <Field
-                    label="Decision reason"
-                    value={decisionReason}
-                    onChange={setDecisionReason}
-                    multiline
-                  />
-                  <View className="flex-row flex-wrap gap-2">
-                    <AppButton
-                      label="Accept"
-                      onPress={() => void decide('accepted')}
-                      disabled={busy}
-                    />
-                    <AppButton
-                      label="Query"
-                      onPress={() => void decide('queried')}
-                      disabled={busy}
-                    />
-                    <AppButton
-                      label="Reject"
-                      onPress={() => void decide('rejected')}
-                      disabled={busy}
-                    />
-                  </View>
-                </>
-              )}
-          </Panel>
-          <Panel>
-            <Heading title="Version and review history" />
-            {selected.versions.map((version) => (
-              <View
-                key={version.number}
-                className="gap-2 border-b border-border pb-4"
-              >
-                <Text className="font-jakarta-semibold text-body text-primary">
-                  Version {version.number} · {version.reviewStatus}
-                </Text>
-                <Detail
-                  label="Captured by / at"
-                  value={`${selected.officerId} · ${dateText(version.capturedAt)}`}
-                />
-                <Detail
-                  label="Sync / assurance"
-                  value={`${version.syncStatus} · ${version.assurance}`}
-                />
-                {version.correctionReason ? (
-                  <Detail
-                    label="Correction reason"
-                    value={version.correctionReason}
-                  />
-                ) : null}
-                {version.decision && (
-                  <Detail
-                    label="Review decision"
-                    value={`${version.decision.outcome} · ${version.decision.reason} · ${version.decision.actorId} · ${dateText(version.decision.at)}`}
-                  />
-                )}
-                <Detail
-                  label="Recorded observations"
-                  value={version.content.observations}
-                />
-              </View>
-            ))}
-          </Panel>
-        </>
-      )}
-      {mode === 'form' && !reviews && (
-        <>
-          <Panel>
-            <Heading
-              title={
-                selectedId ? 'Visit correction or draft' : 'Create field visit'
-              }
-            />
-            {selectedId && selected ? (
-              <Detail
-                label="Production cycle"
-                value={cycleTitle(selected.cycleId)}
+            {reviews && (
+              <AppButton
+                label="Duplicate investigations"
+                variant="outline"
+                onPress={openRegistry ?? (() => undefined)}
+              />
+            )}
+            {mobile ? (
+              <RegisterTools
+                title="Visits"
+                search={search}
+                onSearch={setSearch}
+                searchLabel="Search visits"
+                placeholder="Farmer, cycle or visit reference"
+                value={filter}
+                options={
+                  reviews
+                    ? [
+                        { value: 'pending', label: 'Pending' },
+                        { value: 'queried', label: 'Queries' },
+                        { value: 'history', label: 'History' },
+                      ]
+                    : [
+                        { value: 'all', label: 'All' },
+                        { value: 'draft', label: 'Drafts' },
+                        { value: 'queued', label: 'Queued' },
+                        { value: 'pending', label: 'Pending' },
+                        { value: 'queried', label: 'Queried' },
+                        { value: 'history', label: 'History' },
+                      ]
+                }
+                onChange={setFilter}
               />
             ) : (
-              <CycleSelector
-                label="Assigned active cycle"
-                value={cycleId}
-                options={activeCycles.map((cycle) => ({
-                  value: cycle.id,
-                  label: cycleTitle(cycle.id),
-                }))}
-                onChange={(value) => {
-                  setCycleId(value);
-                  setContent((old) => ({
-                    ...old,
-                    cropActivities:
-                      unitFor(value)?.kind === 'crop' ? old.cropActivities : [],
-                    livestockEvents:
-                      unitFor(value)?.kind === 'poultry'
-                        ? old.livestockEvents
-                        : [],
-                  }));
-                }}
-              />
-            )}
-            <View className="flex-row flex-wrap gap-3">
-              <View className="min-w-40 flex-1">
-                <Field
-                  label="Visit date · YYYY-MM-DD"
-                  value={content.date}
-                  onChange={(v) => update('date', v)}
-                />
-              </View>
-              <View className="min-w-40 flex-1">
-                <Field
-                  label="Time · HH:MM"
-                  value={content.time}
-                  onChange={(v) => update('time', v)}
-                />
-              </View>
-            </View>
-            <Field
-              label="Visit type"
-              value={content.visitType}
-              onChange={(v) => update('visitType', v)}
-            />
-            <Field
-              label="Observations"
-              value={content.observations}
-              onChange={(v) => update('observations', v)}
-              multiline
-            />
-            <Field
-              label="Identified issues"
-              value={content.issues}
-              onChange={(v) => update('issues', v)}
-              multiline
-            />
-            <Field
-              label="Next action"
-              value={content.nextAction}
-              onChange={(v) => update('nextAction', v)}
-              multiline
-            />
-            {unit?.kind === 'crop' && (
               <>
-                <Heading title="Crop activities" />
-                {content.cropActivities.map((activity, index) => (
-                  <View key={index} className="gap-2">
-                    <Field
-                      label={`Activity ${index + 1}`}
-                      value={activity}
-                      onChange={(value) =>
-                        update(
-                          'cropActivities',
-                          content.cropActivities.map((item, i) =>
-                            i === index ? value : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() =>
-                        update(
-                          'cropActivities',
-                          content.cropActivities.filter((_, i) => i !== index),
-                        )
-                      }
-                    >
-                      <Text className="font-jakarta-medium text-label text-primary">
-                        Remove activity
-                      </Text>
-                    </Pressable>
-                  </View>
-                ))}
-                <AppButton
-                  label="Add crop activity"
-                  onPress={() =>
-                    update('cropActivities', [...content.cropActivities, ''])
+                {' '}
+                <Field
+                  label="Search visits"
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Farmer, cycle or visit reference"
+                />
+                <StatusFilter
+                  value={filter}
+                  options={
+                    reviews
+                      ? [
+                          { value: 'pending', label: 'Pending' },
+                          { value: 'queried', label: 'Queries' },
+                          { value: 'history', label: 'History' },
+                        ]
+                      : [
+                          { value: 'all', label: 'All' },
+                          { value: 'draft', label: 'Drafts' },
+                          { value: 'queued', label: 'Queued' },
+                          { value: 'pending', label: 'Pending' },
+                          { value: 'queried', label: 'Queried' },
+                          { value: 'history', label: 'History' },
+                        ]
                   }
+                  onChange={setFilter}
                 />
               </>
             )}
-            {unit?.kind === 'poultry' && (
-              <>
-                <Heading title="Livestock events" />
-                {content.livestockEvents.map((event, index) => (
-                  <View
-                    key={event.id}
-                    className="gap-3 border-t border-border py-4"
-                  >
-                    <OptionDropdown
-                      label={`Event ${index + 1}`}
-                      value={event.kind}
-                      options={eventOptions}
-                      onChange={(value) =>
-                        changeEvent(index, { kind: value, targetCycleId: '' })
-                      }
-                    />
-                    <Field
-                      label={
-                        event.kind === 'observed'
-                          ? 'Observed headcount'
-                          : 'Headcount'
-                      }
-                      value={String(event.count)}
-                      onChange={(value) =>
-                        changeEvent(index, { count: Number(value) })
-                      }
-                      keyboardType="number-pad"
-                    />
-                    {event.kind === 'death' && (
-                      <Field
-                        label="Death reason · required"
-                        value={event.reason}
-                        onChange={(value) =>
-                          changeEvent(index, { reason: value })
-                        }
-                      />
-                    )}
-                    {event.kind === 'transfer' && (
-                      <CycleSelector
-                        label="Destination group"
-                        value={event.targetCycleId}
-                        options={transferTargets.map((cycle) => ({
-                          value: cycle.id,
-                          label: cycleTitle(cycle.id),
-                        }))}
-                        onChange={(value) =>
-                          changeEvent(index, { targetCycleId: value })
-                        }
-                      />
-                    )}
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() =>
-                        update(
-                          'livestockEvents',
-                          content.livestockEvents.filter((_, i) => i !== index),
-                        )
-                      }
-                    >
-                      <Text className="font-jakarta-medium text-label text-primary">
-                        Remove event
-                      </Text>
-                    </Pressable>
-                  </View>
-                ))}
-                <AppButton label="Add livestock event" onPress={addEvent} />
-              </>
+
+            {filtered.length ? (
+              filtered.map((visit, index) => (
+                <RecordRow
+                  key={visit.id}
+                  isLast={index === filtered.length - 1}
+                  title={cycleTitle(visit.cycleId)}
+                  subtitle={`${visit.id} · ${latestVersion(visit).content.date} · ${latestVersion(visit).content.visitType}`}
+                  trailing={<Status value={status(visit)} />}
+                  onPress={() => {
+                    setSelectedId(visit.id);
+                    setMode('detail');
+                    setMessage('');
+                  }}
+                />
+              ))
+            ) : (
+              <Text className="font-jakarta-regular text-label text-muted-foreground">
+                {visits.length === 0
+                  ? 'No field visits recorded yet.'
+                  : 'No visits match this search or status.'}
+              </Text>
             )}
-            {selectedId && selectedVersion?.syncStatus !== 'draft' && (
+          </RegisterPanel>
+        )}
+        {mode === 'detail' && selected && selectedVersion && (
+          <>
+            <Panel>
+              <Heading
+                title={cycleTitle(selected.cycleId)}
+                description={`${selected.id} · ${selectedVersion.content.date} ${selectedVersion.content.time}`}
+              />
+              <View className="flex-row flex-wrap gap-2">
+                <Status value={selectedVersion.syncStatus} />
+                <Status value={selectedVersion.reviewStatus} />
+                <Status value={selectedVersion.assurance} />
+              </View>
+              {selectedVersion.decision && (
+                <Notice
+                  message={`${selectedVersion.decision.outcome}: ${selectedVersion.decision.reason}`}
+                />
+              )}
+              <Detail
+                label="Visit type"
+                value={selectedVersion.content.visitType}
+              />
+              <Detail
+                label="Observations"
+                value={selectedVersion.content.observations}
+              />
+              <Detail
+                label="Issues"
+                value={selectedVersion.content.issues || 'None recorded'}
+              />
+              <Detail
+                label="Next action"
+                value={selectedVersion.content.nextAction}
+              />
+              {selectedVersion.content.cropActivities.map((activity, index) => (
+                <Detail
+                  key={index}
+                  label={`Crop activity ${index + 1}`}
+                  value={activity}
+                />
+              ))}
+              {selectedVersion.content.livestockEvents.map((event) => (
+                <Detail
+                  key={event.id}
+                  label={
+                    event.kind === 'transfer'
+                      ? 'Transfer · outgoing and incoming'
+                      : event.kind
+                  }
+                  value={`${event.count}${event.reason ? ` · ${event.reason}` : ''}${event.kind === 'transfer' ? ` · to ${cycleTitle(event.targetCycleId)}` : ''}`}
+                />
+              ))}
+              {unitFor(selected.cycleId)?.kind === 'poultry' && (
+                <>
+                  <Detail
+                    label="Reported population"
+                    value={String(
+                      population(data, selected.cycleId, 'reported'),
+                    )}
+                  />
+                  <Detail
+                    label="Accepted population"
+                    value={String(
+                      population(data, selected.cycleId, 'accepted'),
+                    )}
+                  />
+                  {selectedVersion.content.livestockEvents
+                    .filter(
+                      (event) =>
+                        event.kind === 'observed' &&
+                        event.count !==
+                          population(data, selected.cycleId, 'reported'),
+                    )
+                    .map((event) => (
+                      <Notice
+                        key={event.id}
+                        message={`Observed ${event.count}; reported derived population ${population(data, selected.cycleId, 'reported')}. Discrepancy requires review.`}
+                      />
+                    ))}
+                </>
+              )}
+              <Detail
+                label="Demonstration evidence"
+                value={
+                  selectedVersion.content.evidence.length
+                    ? selectedVersion.content.evidence
+                        .map((e) => e.label)
+                        .join(', ')
+                    : 'No approved demonstration evidence asset available'
+                }
+              />
+              <Detail
+                label="Location"
+                value={selectedVersion.content.location.label}
+              />
+              {!reviews &&
+                (selectedVersion.syncStatus === 'draft' ||
+                  (selectedVersion.reviewStatus === 'queried' &&
+                    selectedVersion.syncStatus === 'synced')) && (
+                  <AppButton
+                    label={
+                      selectedVersion.syncStatus === 'draft'
+                        ? 'Resume draft'
+                        : 'Respond with correction'
+                    }
+                    onPress={() => begin(selected)}
+                  />
+                )}
+              {reviews &&
+                selectedVersion.syncStatus === 'synced' &&
+                selectedVersion.reviewStatus === 'pending' && (
+                  <>
+                    <Field
+                      label="Decision reason"
+                      value={decisionReason}
+                      onChange={setDecisionReason}
+                      multiline
+                    />
+                    <View
+                      className={mobile ? 'gap-2' : 'flex-row flex-wrap gap-2'}
+                    >
+                      <AppButton
+                        label="Accept"
+                        onPress={() => void decide('accepted')}
+                        disabled={busy}
+                      />
+                      <AppButton
+                        label="Query"
+                        onPress={() => void decide('queried')}
+                        disabled={busy}
+                      />
+                      <AppButton
+                        label="Reject"
+                        onPress={() => void decide('rejected')}
+                        disabled={busy}
+                      />
+                    </View>
+                  </>
+                )}
+            </Panel>
+            <Panel>
+              <Heading title="Version and review history" />
+              {selected.versions.map((version) => (
+                <View
+                  key={version.number}
+                  className="gap-2 border-b border-border pb-4"
+                >
+                  <Text className="font-jakarta-semibold text-body text-primary">
+                    Version {version.number} · {version.reviewStatus}
+                  </Text>
+                  <Detail
+                    label="Captured by / at"
+                    value={`${selected.officerId} · ${dateText(version.capturedAt)}`}
+                  />
+                  <Detail
+                    label="Sync / assurance"
+                    value={`${version.syncStatus} · ${version.assurance}`}
+                  />
+                  {version.correctionReason ? (
+                    <Detail
+                      label="Correction reason"
+                      value={version.correctionReason}
+                    />
+                  ) : null}
+                  {version.decision && (
+                    <Detail
+                      label="Review decision"
+                      value={`${version.decision.outcome} · ${version.decision.reason} · ${version.decision.actorId} · ${dateText(version.decision.at)}`}
+                    />
+                  )}
+                  <Detail
+                    label="Recorded observations"
+                    value={version.content.observations}
+                  />
+                </View>
+              ))}
+            </Panel>
+          </>
+        )}
+        {mode === 'form' && !reviews && (
+          <>
+            <Panel>
+              <Heading
+                title={
+                  selectedId
+                    ? 'Visit correction or draft'
+                    : 'Create field visit'
+                }
+              />
+              {selectedId && selected ? (
+                <Detail
+                  label="Production cycle"
+                  value={cycleTitle(selected.cycleId)}
+                />
+              ) : (
+                <CycleSelector
+                  label="Assigned active cycle"
+                  value={cycleId}
+                  options={activeCycles.map((cycle) => ({
+                    value: cycle.id,
+                    label: cycleTitle(cycle.id),
+                  }))}
+                  onChange={(value) => {
+                    setCycleId(value);
+                    setContent((old) => ({
+                      ...old,
+                      cropActivities:
+                        unitFor(value)?.kind === 'crop'
+                          ? old.cropActivities
+                          : [],
+                      livestockEvents:
+                        unitFor(value)?.kind === 'poultry'
+                          ? old.livestockEvents
+                          : [],
+                    }));
+                  }}
+                />
+              )}
+              <FormPair desktopRow>
+                <View className={mobile ? 'min-w-0 flex-1' : 'min-w-40 flex-1'}>
+                  <Field
+                    label="Visit date · YYYY-MM-DD"
+                    value={content.date}
+                    onChange={(v) => update('date', v)}
+                  />
+                </View>
+                <View className={mobile ? 'min-w-0 flex-1' : 'min-w-40 flex-1'}>
+                  <Field
+                    label="Time · HH:MM"
+                    value={content.time}
+                    onChange={(v) => update('time', v)}
+                  />
+                </View>
+              </FormPair>
               <Field
-                label="Correction reason · required"
-                value={correctionReason}
-                onChange={setCorrectionReason}
+                label="Visit type"
+                value={content.visitType}
+                onChange={(v) => update('visitType', v)}
+              />
+              <Field
+                label="Observations"
+                value={content.observations}
+                onChange={(v) => update('observations', v)}
                 multiline
               />
-            )}
-            <Detail
-              label="Demonstration evidence"
-              value="No demonstration photo is available for this visit."
-            />
-            <SegmentedChoice
-              label="Location"
-              value={content.location.source}
-              options={[
-                { value: 'not-recorded', label: 'Not recorded' },
-                { value: 'demo', label: 'Demo location' },
-              ]}
-              onChange={(value) =>
-                update(
-                  'location',
-                  value === 'demo'
-                    ? {
-                        label: 'Fictional Greenfield location (no device GPS)',
-                        source: 'demo',
-                      }
-                    : { label: 'No location recorded', source: 'not-recorded' },
-                )
-              }
-            />
-            <View className="gap-2">
-              <AppButton
-                label="Submit for review"
-                variant="accent"
-                onPress={() => void save(true)}
-                disabled={busy || !cycleId}
+              <Field
+                label="Identified issues"
+                value={content.issues}
+                onChange={(v) => update('issues', v)}
+                multiline
               />
-              <AppButton
-                label="Save draft"
-                variant="outline"
-                onPress={() => void save(false)}
-                disabled={busy || !cycleId}
+              <Field
+                label="Next action"
+                value={content.nextAction}
+                onChange={(v) => update('nextAction', v)}
+                multiline
               />
-            </View>
-          </Panel>
-        </>
-      )}
-    </View>
+              {unit?.kind === 'crop' && (
+                <>
+                  <Heading title="Crop activities" />
+                  {content.cropActivities.map((activity, index) => (
+                    <View key={index} className="gap-2">
+                      <Field
+                        label={`Activity ${index + 1}`}
+                        value={activity}
+                        onChange={(value) =>
+                          update(
+                            'cropActivities',
+                            content.cropActivities.map((item, i) =>
+                              i === index ? value : item,
+                            ),
+                          )
+                        }
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() =>
+                          update(
+                            'cropActivities',
+                            content.cropActivities.filter(
+                              (_, i) => i !== index,
+                            ),
+                          )
+                        }
+                      >
+                        <Text className="font-jakarta-medium text-label text-primary">
+                          Remove activity
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  <AppButton
+                    label="Add crop activity"
+                    onPress={() =>
+                      update('cropActivities', [...content.cropActivities, ''])
+                    }
+                  />
+                </>
+              )}
+              {unit?.kind === 'poultry' && (
+                <>
+                  <Heading title="Livestock events" />
+                  {content.livestockEvents.map((event, index) => (
+                    <View
+                      key={event.id}
+                      className="gap-3 border-t border-border py-4"
+                    >
+                      <OptionDropdown
+                        label={`Event ${index + 1}`}
+                        value={event.kind}
+                        options={eventOptions}
+                        onChange={(value) =>
+                          changeEvent(index, { kind: value, targetCycleId: '' })
+                        }
+                      />
+                      <Field
+                        label={
+                          event.kind === 'observed'
+                            ? 'Observed headcount'
+                            : 'Headcount'
+                        }
+                        value={String(event.count)}
+                        onChange={(value) =>
+                          changeEvent(index, { count: Number(value) })
+                        }
+                        keyboardType="number-pad"
+                      />
+                      {event.kind === 'death' && (
+                        <Field
+                          label="Death reason · required"
+                          value={event.reason}
+                          onChange={(value) =>
+                            changeEvent(index, { reason: value })
+                          }
+                        />
+                      )}
+                      {event.kind === 'transfer' && (
+                        <CycleSelector
+                          label="Destination group"
+                          value={event.targetCycleId}
+                          options={transferTargets.map((cycle) => ({
+                            value: cycle.id,
+                            label: cycleTitle(cycle.id),
+                          }))}
+                          onChange={(value) =>
+                            changeEvent(index, { targetCycleId: value })
+                          }
+                        />
+                      )}
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() =>
+                          update(
+                            'livestockEvents',
+                            content.livestockEvents.filter(
+                              (_, i) => i !== index,
+                            ),
+                          )
+                        }
+                      >
+                        <Text className="font-jakarta-medium text-label text-primary">
+                          Remove event
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                  <AppButton label="Add livestock event" onPress={addEvent} />
+                </>
+              )}
+              {selectedId && selectedVersion?.syncStatus !== 'draft' && (
+                <Field
+                  label="Correction reason · required"
+                  value={correctionReason}
+                  onChange={setCorrectionReason}
+                  multiline
+                />
+              )}
+              <Detail
+                label="Demonstration evidence"
+                value="No demonstration photo is available for this visit."
+              />
+              <SegmentedChoice
+                label="Location"
+                value={content.location.source}
+                options={[
+                  { value: 'not-recorded', label: 'Not recorded' },
+                  { value: 'demo', label: 'Demo location' },
+                ]}
+                onChange={(value) =>
+                  update(
+                    'location',
+                    value === 'demo'
+                      ? {
+                          label:
+                            'Fictional Greenfield location (no device GPS)',
+                          source: 'demo',
+                        }
+                      : {
+                          label: 'No location recorded',
+                          source: 'not-recorded',
+                        },
+                  )
+                }
+              />
+              <View className="gap-2">
+                <AppButton
+                  label="Submit for review"
+                  variant="accent"
+                  onPress={() => void save(true)}
+                  disabled={busy || !cycleId}
+                />
+                <AppButton
+                  label="Save draft"
+                  variant="outline"
+                  onPress={() => void save(false)}
+                  disabled={busy || !cycleId}
+                />
+              </View>
+            </Panel>
+          </>
+        )}
+      </View>
+    </MobileFormScope>
   );
 }

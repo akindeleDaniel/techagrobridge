@@ -1,4 +1,9 @@
-import { useMemo, useState } from 'react';
+import { MobileFormScope, FormPair } from '@/features/registry/MobileForm';
+import { useMobileHeader } from '@/features/registry/MobileListingContext';
+import { Sprout, Plus } from 'lucide-react-native';
+import tokens from '@/theme/tokens.json';
+import { RegisterTools } from '@/features/registry/RegisterTools';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import type { Output } from '@/domain/registryModels';
@@ -19,6 +24,7 @@ import {
   Notice,
   Panel,
   RecordRow,
+  RegisterPanel,
   Status,
 } from '@/features/registry/RegistryControls';
 import { StatusFilter } from '@/features/registry/StatusFilter';
@@ -39,10 +45,14 @@ export function OutputWorkspace({
   account,
   mobile,
   reviews = false,
+  listHeader,
+  onNavigate,
 }: {
   account: StaffAccount;
   mobile: boolean;
   reviews?: boolean;
+  listHeader?: ReactNode;
+  onNavigate?: () => void;
 }) {
   const data = useAgricultureStore((state) => state.data);
   const busy = useAgricultureStore((state) => state.busy);
@@ -116,6 +126,7 @@ export function OutputWorkspace({
     );
     setMessage('');
     setMode('form');
+    onNavigate?.();
   };
   const save = async (submit: boolean) => {
     const result = await dispatch(
@@ -140,6 +151,7 @@ export function OutputWorkspace({
     if (result.ok) {
       setSelectedId(result.id ?? '');
       setMode('detail');
+      onNavigate?.();
     }
   };
   const review = async (outcome: 'accepted' | 'queried' | 'rejected') => {
@@ -166,326 +178,390 @@ export function OutputWorkspace({
   const currentUnit = unitFor(cycleId);
   const readonly = account.role !== 'field' && !reviews;
 
+  const formTitle =
+    mode === 'detail'
+      ? 'Output details'
+      : selectedId
+        ? 'Output correction or draft'
+        : 'Declare output';
+  const backToList = () => {
+    setMode('list');
+    setMessage('');
+    onNavigate?.();
+  };
+  useMobileHeader(mobile && mode !== 'list' ? formTitle : null, backToList);
   return (
-    <View className="gap-5 pb-8">
-      {mode !== 'list' && (
-        <BackLink
-          label="Outputs"
-          inverse={mobile}
-          onPress={() => {
-            setMode('list');
-            setMessage('');
-          }}
-        />
-      )}
-      {message && <Notice message={message} error={error} />}
-      {mode === 'list' && (
-        <Panel>
-          <Heading
-            title={
-              reviews
-                ? 'Output reviews'
-                : readonly
-                  ? 'Shared output sources'
-                  : 'Agricultural outputs'
-            }
-          />
-          {account.role === 'field' && (
-            <AppButton
-              label="Declare output"
-              variant="accent"
-              onPress={() => begin()}
-            />
-          )}
-          <Field
-            label="Search outputs"
-            value={search}
-            onChange={setSearch}
-            placeholder="Farmer, unit or output reference"
-          />
-          <StatusFilter
-            value={filter}
-            options={
-              reviews
-                ? [
-                    { value: 'pending', label: 'Pending' },
-                    { value: 'queried', label: 'Queries' },
-                    { value: 'history', label: 'History' },
-                  ]
-                : [
-                    { value: 'all', label: 'All' },
-                    { value: 'draft', label: 'Drafts' },
-                    { value: 'queued', label: 'Queued' },
-                    { value: 'pending', label: 'Pending' },
-                    { value: 'queried', label: 'Queried' },
-                    { value: 'history', label: 'History' },
-                  ]
-            }
-            onChange={setFilter}
-          />
-          {filtered.length ? (
-            filtered.map((output) => (
-              <RecordRow
-                key={output.id}
-                title={title(output.cycleId)}
-                subtitle={`${output.id} · ${versionQuantityText(output)} · ${latestOutputVersion(data, output).date}`}
-                trailing={<Status value={label(output)} />}
-                onPress={() => {
-                  setSelectedId(output.id);
-                  setMode('detail');
-                  setMessage('');
-                }}
-              />
-            ))
-          ) : (
-            <Text className="font-jakarta-regular text-label text-muted-foreground">
-              {outputs.length
-                ? 'No outputs match this search or status.'
-                : 'No output declarations recorded yet.'}
-            </Text>
-          )}
-        </Panel>
-      )}
-      {mode === 'detail' && selected && version && (
-        <>
-          <Panel>
-            <Heading
-              title={title(selected.cycleId)}
-              description={selected.id}
-            />
-            <View className="flex-row flex-wrap gap-2">
-              <Status value={version.syncStatus} />
-              <Status value={version.reviewStatus} />
-            </View>
-            <Detail
-              label="Product"
-              value={unitFor(selected.cycleId)?.product ?? ''}
-            />
-            <Detail
-              label="Declared quantity"
-              value={versionQuantityText(selected)}
-            />
-            <Detail label="Output date" value={version.date} />
-            <Detail
-              label="Source cycle"
-              value={
-                data.cycles.find((c) => c.id === selected.cycleId)?.name ??
-                selected.cycleId
-              }
-            />
-            <Detail
-              label="Field officer"
-              value={outputOfficer(data, selected)}
-            />
-            {selected.unit === 'eggs' && version.entry === 'trays' && (
-              <Detail
-                label="Original egg entry"
-                value={`${version.enteredQuantity} full trays + ${version.looseEggs} loose eggs = ${version.quantity} eggs`}
+    <MobileFormScope
+      active={mobile && mode !== 'list'}
+      title={formTitle}
+      error={error ? message : ''}
+    >
+      <View className="gap-5 pb-8">
+        {mode !== 'list' && !mobile && (
+          <BackLink label="Outputs" inverse={mobile} onPress={backToList} />
+        )}
+        {message && <Notice message={message} error={error} />}
+        {mode === 'list' && listHeader}
+        {mode === 'list' && (
+          <RegisterPanel mobile={mobile} icon={Sprout}>
+            {!mobile && (
+              <Heading
+                title={
+                  reviews
+                    ? 'Output reviews'
+                    : readonly
+                      ? 'Shared output sources'
+                      : 'Agricultural outputs'
+                }
               />
             )}
-            <Detail
-              label="Reported effective quantity"
-              value={
-                effectiveOutputVersion(data, selected, 'reported')
-                  ? quantityText(
-                      selected,
-                      effectiveOutputVersion(data, selected, 'reported')!
-                        .quantity,
-                    )
-                  : 'Not reported yet'
-              }
-            />
-            <Detail
-              label="Accepted effective quantity"
-              value={
-                effectiveOutputVersion(data, selected, 'accepted')
-                  ? quantityText(
-                      selected,
-                      effectiveOutputVersion(data, selected, 'accepted')!
-                        .quantity,
-                    )
-                  : 'Not accepted yet'
-              }
-            />
-            <Detail
-              label="Linked receipts"
-              value={
-                data.receipts
-                  .filter((r) => r.outputId === selected.id)
-                  .map((r) => r.id)
-                  .join(', ') || 'None'
-              }
-            />
-            {account.role === 'field' &&
-              (version.syncStatus === 'draft' ||
-                (version.syncStatus === 'synced' &&
-                  (version.reviewStatus === 'queried' ||
-                    version.reviewStatus === 'accepted') &&
-                  !data.receipts.some((r) => r.outputId === selected.id))) && (
-                <AppButton
-                  label={
-                    version.syncStatus === 'draft'
-                      ? 'Resume draft'
-                      : 'Create correction'
+            {account.role === 'field' && (
+              <AppButton
+                label="Declare output"
+                variant="accent"
+                icon={
+                  mobile ? (
+                    <Plus size={20} color={tokens.colors.accent.foreground} />
+                  ) : undefined
+                }
+                onPress={() => begin()}
+              />
+            )}
+            {mobile ? (
+              <RegisterTools
+                title="Outputs"
+                search={search}
+                onSearch={setSearch}
+                searchLabel="Search outputs"
+                placeholder="Farmer, unit or output reference"
+                value={filter}
+                options={
+                  reviews
+                    ? [
+                        { value: 'pending', label: 'Pending' },
+                        { value: 'queried', label: 'Queries' },
+                        { value: 'history', label: 'History' },
+                      ]
+                    : [
+                        { value: 'all', label: 'All' },
+                        { value: 'draft', label: 'Drafts' },
+                        { value: 'queued', label: 'Queued' },
+                        { value: 'pending', label: 'Pending' },
+                        { value: 'queried', label: 'Queried' },
+                        { value: 'history', label: 'History' },
+                      ]
+                }
+                onChange={setFilter}
+              />
+            ) : (
+              <>
+                {' '}
+                <Field
+                  label="Search outputs"
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Farmer, unit or output reference"
+                />
+                <StatusFilter
+                  value={filter}
+                  options={
+                    reviews
+                      ? [
+                          { value: 'pending', label: 'Pending' },
+                          { value: 'queried', label: 'Queries' },
+                          { value: 'history', label: 'History' },
+                        ]
+                      : [
+                          { value: 'all', label: 'All' },
+                          { value: 'draft', label: 'Drafts' },
+                          { value: 'queued', label: 'Queued' },
+                          { value: 'pending', label: 'Pending' },
+                          { value: 'queried', label: 'Queried' },
+                          { value: 'history', label: 'History' },
+                        ]
                   }
-                  onPress={() => begin(selected)}
+                  onChange={setFilter}
                 />
-              )}
-            {reviews &&
-              version.syncStatus === 'synced' &&
-              version.reviewStatus === 'pending' && (
-                <>
-                  <Field
-                    label="Decision reason"
-                    value={decisionReason}
-                    onChange={setDecisionReason}
-                    multiline
-                  />
-                  <View className="flex-row flex-wrap gap-2">
-                    <AppButton
-                      label="Accept"
-                      onPress={() => void review('accepted')}
-                      disabled={busy}
-                    />
-                    <AppButton
-                      label="Query"
-                      onPress={() => void review('queried')}
-                      disabled={busy}
-                    />
-                    <AppButton
-                      label="Reject"
-                      onPress={() => void review('rejected')}
-                      disabled={busy}
-                    />
-                  </View>
-                </>
-              )}
-          </Panel>
-          <Panel>
-            <Heading title="Version and review history" />
-            {(selected.versions ?? [version]).map((v) => (
-              <View
-                key={v.number}
-                className="gap-2 border-b border-border pb-4"
-              >
-                <Text className="font-jakarta-semibold text-body text-primary">
-                  Version {v.number} · {v.reviewStatus}
-                </Text>
+              </>
+            )}
+
+            {filtered.length ? (
+              filtered.map((output, index) => (
+                <RecordRow
+                  key={output.id}
+                  isLast={index === filtered.length - 1}
+                  title={title(output.cycleId)}
+                  subtitle={`${output.id} · ${versionQuantityText(output)} · ${latestOutputVersion(data, output).date}`}
+                  trailing={<Status value={label(output)} />}
+                  onPress={() => {
+                    setSelectedId(output.id);
+                    setMode('detail');
+                    setMessage('');
+                    onNavigate?.();
+                  }}
+                />
+              ))
+            ) : (
+              <Text className="font-jakarta-regular text-label text-muted-foreground">
+                {outputs.length
+                  ? 'No outputs match this search or status.'
+                  : 'No output declarations recorded yet.'}
+              </Text>
+            )}
+          </RegisterPanel>
+        )}
+        {mode === 'detail' && selected && version && (
+          <>
+            <Panel>
+              <Heading
+                title={title(selected.cycleId)}
+                description={selected.id}
+              />
+              <View className="flex-row flex-wrap gap-2">
+                <Status value={version.syncStatus} />
+                <Status value={version.reviewStatus} />
+              </View>
+              <Detail
+                label="Product"
+                value={unitFor(selected.cycleId)?.product ?? ''}
+              />
+              <Detail
+                label="Declared quantity"
+                value={versionQuantityText(selected)}
+              />
+              <Detail label="Output date" value={version.date} />
+              <Detail
+                label="Source cycle"
+                value={
+                  data.cycles.find((c) => c.id === selected.cycleId)?.name ??
+                  selected.cycleId
+                }
+              />
+              <Detail
+                label="Field officer"
+                value={outputOfficer(data, selected)}
+              />
+              {selected.unit === 'eggs' && version.entry === 'trays' && (
                 <Detail
-                  label="Quantity / date"
-                  value={`${quantityText(selected, v.quantity)} · ${v.date}`}
+                  label="Original egg entry"
+                  value={`${version.enteredQuantity} full trays + ${version.looseEggs} loose eggs = ${version.quantity} eggs`}
                 />
-                <Detail label="Sync status" value={v.syncStatus} />
-                {v.correctionReason ? (
-                  <Detail
-                    label="Correction reason"
-                    value={v.correctionReason}
-                  />
-                ) : null}
-                {v.decision && (
-                  <Detail
-                    label="Review decision"
-                    value={`${v.decision.outcome} · ${v.decision.reason} · ${v.decision.actorId} · ${v.decision.at.slice(0, 16)}`}
+              )}
+              <Detail
+                label="Reported effective quantity"
+                value={
+                  effectiveOutputVersion(data, selected, 'reported')
+                    ? quantityText(
+                        selected,
+                        effectiveOutputVersion(data, selected, 'reported')!
+                          .quantity,
+                      )
+                    : 'Not reported yet'
+                }
+              />
+              <Detail
+                label="Accepted effective quantity"
+                value={
+                  effectiveOutputVersion(data, selected, 'accepted')
+                    ? quantityText(
+                        selected,
+                        effectiveOutputVersion(data, selected, 'accepted')!
+                          .quantity,
+                      )
+                    : 'Not accepted yet'
+                }
+              />
+              <Detail
+                label="Linked receipts"
+                value={
+                  data.receipts
+                    .filter((r) => r.outputId === selected.id)
+                    .map((r) => r.id)
+                    .join(', ') || 'None'
+                }
+              />
+              {account.role === 'field' &&
+                (version.syncStatus === 'draft' ||
+                  (version.syncStatus === 'synced' &&
+                    (version.reviewStatus === 'queried' ||
+                      version.reviewStatus === 'accepted') &&
+                    !data.receipts.some(
+                      (r) => r.outputId === selected.id,
+                    ))) && (
+                  <AppButton
+                    label={
+                      version.syncStatus === 'draft'
+                        ? 'Resume draft'
+                        : 'Create correction'
+                    }
+                    onPress={() => begin(selected)}
                   />
                 )}
-              </View>
-            ))}
+              {reviews &&
+                version.syncStatus === 'synced' &&
+                version.reviewStatus === 'pending' && (
+                  <>
+                    <Field
+                      label="Decision reason"
+                      value={decisionReason}
+                      onChange={setDecisionReason}
+                      multiline
+                    />
+                    <View
+                      className={mobile ? 'gap-2' : 'flex-row flex-wrap gap-2'}
+                    >
+                      <AppButton
+                        label="Accept"
+                        onPress={() => void review('accepted')}
+                        disabled={busy}
+                      />
+                      <AppButton
+                        label="Query"
+                        onPress={() => void review('queried')}
+                        disabled={busy}
+                      />
+                      <AppButton
+                        label="Reject"
+                        onPress={() => void review('rejected')}
+                        disabled={busy}
+                      />
+                    </View>
+                  </>
+                )}
+            </Panel>
+            <Panel>
+              <Heading title="Version and review history" />
+              {(selected.versions ?? [version]).map((v) => (
+                <View
+                  key={v.number}
+                  className="gap-2 border-b border-border pb-4"
+                >
+                  <Text className="font-jakarta-semibold text-body text-primary">
+                    Version {v.number} · {v.reviewStatus}
+                  </Text>
+                  <Detail
+                    label="Quantity / date"
+                    value={`${quantityText(selected, v.quantity)} · ${v.date}`}
+                  />
+                  <Detail label="Sync status" value={v.syncStatus} />
+                  {v.correctionReason ? (
+                    <Detail
+                      label="Correction reason"
+                      value={v.correctionReason}
+                    />
+                  ) : null}
+                  {v.decision && (
+                    <Detail
+                      label="Review decision"
+                      value={`${v.decision.outcome} · ${v.decision.reason} · ${v.decision.actorId} · ${v.decision.at.slice(0, 16)}`}
+                    />
+                  )}
+                </View>
+              ))}
+            </Panel>
+          </>
+        )}
+        {mode === 'form' && account.role === 'field' && (
+          <Panel>
+            <Heading
+              title={
+                selectedId ? 'Output correction or draft' : 'Declare output'
+              }
+            />
+            {selectedId && selected ? (
+              <Detail
+                label="Production cycle"
+                value={title(selected.cycleId)}
+              />
+            ) : (
+              <CycleSelector
+                label="Assigned active cycle"
+                value={cycleId}
+                options={cycles.map((cycle) => ({
+                  value: cycle.id,
+                  label: title(cycle.id),
+                }))}
+                onChange={(value) => {
+                  setCycleId(value);
+                  setEntry({
+                    ...blank(),
+                    entry: unitFor(value)?.kind === 'crop' ? 'kg' : 'eggs',
+                  });
+                }}
+              />
+            )}
+            {currentUnit && (
+              <Detail label="Inherited product" value={currentUnit.product} />
+            )}
+            <Field
+              label="Output date · YYYY-MM-DD"
+              value={entry.date}
+              onChange={(date) => update({ date })}
+            />
+            {currentUnit?.kind === 'poultry' && (
+              <SegmentedChoice
+                label="Egg entry"
+                value={entry.entry}
+                options={[
+                  { value: 'eggs', label: 'Individual eggs' },
+                  { value: 'trays', label: 'Full trays + loose eggs' },
+                ]}
+                onChange={(value) =>
+                  update({ entry: value, enteredQuantity: '', looseEggs: '0' })
+                }
+              />
+            )}
+            <FormPair>
+              {currentUnit && (
+                <Field
+                  label={
+                    currentUnit.kind === 'crop'
+                      ? 'Harvest quantity · kg'
+                      : entry.entry === 'trays'
+                        ? 'Full trays'
+                        : 'Individual eggs'
+                  }
+                  value={entry.enteredQuantity}
+                  onChange={(enteredQuantity) => update({ enteredQuantity })}
+                  keyboardType={
+                    currentUnit.kind === 'crop' ? 'decimal-pad' : 'number-pad'
+                  }
+                />
+              )}
+              {currentUnit?.kind === 'poultry' && entry.entry === 'trays' && (
+                <Field
+                  label="Loose eggs · 0–29"
+                  value={entry.looseEggs}
+                  onChange={(looseEggs) => update({ looseEggs })}
+                  keyboardType="number-pad"
+                />
+              )}
+            </FormPair>
+            {selectedId && version?.syncStatus !== 'draft' && (
+              <Field
+                label="Correction reason · required"
+                value={correctionReason}
+                onChange={setCorrectionReason}
+                multiline
+              />
+            )}
+            <View className="gap-2">
+              <AppButton
+                label="Submit for review"
+                variant="accent"
+                onPress={() => void save(true)}
+                disabled={busy || !cycleId}
+              />
+              <AppButton
+                label="Save draft"
+                variant="outline"
+                onPress={() => void save(false)}
+                disabled={busy || !cycleId}
+              />
+            </View>
           </Panel>
-        </>
-      )}
-      {mode === 'form' && account.role === 'field' && (
-        <Panel>
-          <Heading
-            title={selectedId ? 'Output correction or draft' : 'Declare output'}
-          />
-          {selectedId && selected ? (
-            <Detail label="Production cycle" value={title(selected.cycleId)} />
-          ) : (
-            <CycleSelector
-              label="Assigned active cycle"
-              value={cycleId}
-              options={cycles.map((cycle) => ({
-                value: cycle.id,
-                label: title(cycle.id),
-              }))}
-              onChange={(value) => {
-                setCycleId(value);
-                setEntry({
-                  ...blank(),
-                  entry: unitFor(value)?.kind === 'crop' ? 'kg' : 'eggs',
-                });
-              }}
-            />
-          )}
-          {currentUnit && (
-            <Detail label="Inherited product" value={currentUnit.product} />
-          )}
-          <Field
-            label="Output date · YYYY-MM-DD"
-            value={entry.date}
-            onChange={(date) => update({ date })}
-          />
-          {currentUnit?.kind === 'poultry' && (
-            <SegmentedChoice
-              label="Egg entry"
-              value={entry.entry}
-              options={[
-                { value: 'eggs', label: 'Individual eggs' },
-                { value: 'trays', label: 'Full trays + loose eggs' },
-              ]}
-              onChange={(value) =>
-                update({ entry: value, enteredQuantity: '', looseEggs: '0' })
-              }
-            />
-          )}
-          {currentUnit && (
-            <Field
-              label={
-                currentUnit.kind === 'crop'
-                  ? 'Harvest quantity · kg'
-                  : entry.entry === 'trays'
-                    ? 'Full trays'
-                    : 'Individual eggs'
-              }
-              value={entry.enteredQuantity}
-              onChange={(enteredQuantity) => update({ enteredQuantity })}
-              keyboardType={
-                currentUnit.kind === 'crop' ? 'decimal-pad' : 'number-pad'
-              }
-            />
-          )}
-          {currentUnit?.kind === 'poultry' && entry.entry === 'trays' && (
-            <Field
-              label="Loose eggs · 0–29"
-              value={entry.looseEggs}
-              onChange={(looseEggs) => update({ looseEggs })}
-              keyboardType="number-pad"
-            />
-          )}
-          {selectedId && version?.syncStatus !== 'draft' && (
-            <Field
-              label="Correction reason · required"
-              value={correctionReason}
-              onChange={setCorrectionReason}
-              multiline
-            />
-          )}
-          <View className="gap-2">
-            <AppButton
-              label="Submit for review"
-              variant="accent"
-              onPress={() => void save(true)}
-              disabled={busy || !cycleId}
-            />
-            <AppButton
-              label="Save draft"
-              variant="outline"
-              onPress={() => void save(false)}
-              disabled={busy || !cycleId}
-            />
-          </View>
-        </Panel>
-      )}
-    </View>
+        )}
+      </View>
+    </MobileFormScope>
   );
 }

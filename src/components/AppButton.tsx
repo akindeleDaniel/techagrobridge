@@ -1,5 +1,6 @@
 import { Pressable, Text, View, type PressableProps } from 'react-native';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { MobileFormContext } from '@/features/registry/MobileForm';
 
 type AppButtonProps = Pick<
   PressableProps,
@@ -24,18 +25,20 @@ export function AppButton({
   icon,
   ...props
 }: AppButtonProps) {
+  const form = useContext(MobileFormContext);
+  const appearance = form && variant === 'primary' ? 'accent' : variant;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? label}
       disabled={disabled}
-      className={`min-h-12 items-center justify-center rounded-lg px-5 focus:border-2 focus:border-border-interactive ${styles[variant][0]} ${disabled ? 'opacity-50' : ''}`}
+      className={`min-h-12 items-center justify-center rounded-lg px-5 focus:border-2 focus:border-border-interactive ${styles[appearance][0]} ${form ? 'w-full' : ''} ${disabled ? 'opacity-50' : ''}`}
       {...props}
     >
       <View className="flex-row items-center justify-center gap-2">
         {icon}
         <Text
-          className={`font-jakarta-semibold text-button ${styles[variant][1]}`}
+          className={`font-jakarta-semibold text-button ${styles[appearance][1]}`}
         >
           {label}
         </Text>

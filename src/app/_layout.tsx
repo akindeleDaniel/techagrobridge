@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import tokens from '@/theme/tokens.json';
 import { useAgricultureStore } from '@/stores/agricultureStore';
 import { useSessionStore } from '@/stores/sessionStore';
+import { monitorConnectivity } from '@/data/monitorConnectivity';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();
@@ -26,6 +27,7 @@ export default function RootLayout() {
     void hydrate();
     void hydrateAgriculture();
   }, [hydrate, hydrateAgriculture]);
+  useEffect(monitorConnectivity, []);
   const [fontsLoaded, fontError] = useFonts({
     [tokens.fonts
       .regular]: require('../../assets/fonts/PlusJakartaSans-Regular.ttf'),

@@ -1,11 +1,62 @@
-import { ArrowLeft, Check, ChevronRight } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  type LucideIcon,
+  Users,
+} from 'lucide-react-native';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import tokens from '@/theme/tokens.json';
+import { useMobileListing } from './MobileListingContext';
+import {
+  MobileFormContext,
+  MobileFormValidation,
+  FormInput,
+  FormSummary,
+  formFieldError,
+} from './MobileForm';
+import { OptionDropdown } from './FormOptions';
+
+const RegisterContext = createContext<ReactNode>(null);
+
+export function RegisterPanel({
+  mobile,
+  icon: Icon = Users,
+  children,
+}: {
+  mobile: boolean;
+  icon?: LucideIcon;
+  children: ReactNode;
+}) {
+  useMobileListing(mobile);
+  return mobile ? (
+    <RegisterContext.Provider
+      value={
+        <Icon
+          size={20}
+          color={tokens.colors.primary.DEFAULT}
+          strokeWidth={1.8}
+        />
+      }
+    >
+      <View className="gap-3">{children}</View>
+    </RegisterContext.Provider>
+  ) : (
+    <Panel>{children}</Panel>
+  );
+}
 
 export function Panel({ children }: { children: ReactNode }) {
+  const form = useContext(MobileFormContext);
   return (
-    <View className="gap-4 rounded-xl border border-border bg-surface p-4 md:p-6">
+    <View
+      className={
+        form
+          ? 'gap-4'
+          : 'gap-4 rounded-xl border border-border bg-surface p-4 md:p-6'
+      }
+    >
       {children}
     </View>
   );
@@ -14,13 +65,26 @@ export function Panel({ children }: { children: ReactNode }) {
 export function Heading({
   title,
   description,
+  primary = false,
 }: {
   title: string;
   description?: string;
+  primary?: boolean;
 }) {
+  const form = useContext(MobileFormContext);
   return (
     <View className="gap-1">
-      <Text className="font-jakarta-bold text-h3 text-primary">{title}</Text>
+      {(!form || title !== form.title) && (
+        <Text
+          className={
+            form
+              ? `font-jakarta-semibold ${primary ? 'text-h2' : 'text-h3'} text-primary`
+              : 'font-jakarta-bold text-h3 text-primary'
+          }
+        >
+          {title}
+        </Text>
+      )}
       {description && (
         <Text className="font-jakarta-regular text-label text-muted-foreground">
           {description}
@@ -39,6 +103,7 @@ export function BackLink({
   onPress: () => void;
   inverse: boolean;
 }) {
+  const form = useContext(MobileFormContext);
   const color = inverse
     ? tokens.colors.primary.foreground
     : tokens.colors.primary.DEFAULT;
@@ -48,8 +113,14 @@ export function BackLink({
       onPress={onPress}
       className="min-h-12 flex-row items-center gap-2 self-start"
     >
-      <ArrowLeft size={19} color={color} />
-      <Text className="font-jakarta-medium text-label" style={{ color }}>
+      <ArrowLeft
+        size={19}
+        color={form ? tokens.colors.primary.DEFAULT : color}
+      />
+      <Text
+        className="font-jakarta-medium text-label"
+        style={{ color: form ? tokens.colors.primary.DEFAULT : color }}
+      >
         {label}
       </Text>
     </Pressable>
@@ -63,6 +134,7 @@ export function Field({
   placeholder,
   keyboardType = 'default',
   multiline = false,
+  error,
 }: {
   label: string;
   value: string;
@@ -70,7 +142,22 @@ export function Field({
   placeholder?: string;
   keyboardType?: 'default' | 'decimal-pad' | 'number-pad' | 'phone-pad';
   multiline?: boolean;
+  error?: string;
 }) {
+  const form = useContext(MobileFormContext);
+  const message = useContext(MobileFormValidation);
+  if (form)
+    return (
+      <FormInput
+        label={label}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        keyboardType={keyboardType}
+        multiline={multiline}
+        error={error ?? formFieldError(message, label, value)}
+      />
+    );
   return (
     <View className="gap-2">
       <Text className="font-jakarta-medium text-label text-foreground">
@@ -105,6 +192,28 @@ export function Choice<T extends string>({
   options: readonly { value: T; label: string }[];
   onChange: (v: T) => void;
 }) {
+  const form = useContext(MobileFormContext);
+  const error = useContext(MobileFormValidation);
+  if (form)
+    return (
+      <View className="gap-2">
+        <OptionDropdown
+          compact
+          label={label}
+          value={value}
+          options={options}
+          onChange={onChange}
+        />
+        {formFieldError(error, label) && (
+          <Text
+            accessibilityRole="alert"
+            className="font-jakarta-medium text-caption text-error"
+          >
+            {error}
+          </Text>
+        )}
+      </View>
+    );
   return (
     <View className="gap-2">
       <Text className="font-jakarta-medium text-label text-foreground">
@@ -164,7 +273,64 @@ export function CheckOption({
   );
 }
 
-export function Status({ value }: { value: string }) {
+export function Status({
+  value,
+  compact = false,
+}: {
+  value: string;
+  compact?: boolean;
+}) {
+  const register = useContext(RegisterContext);
+  const form = useContext(MobileFormContext);
+  const labels: Record<string, string> = {
+    synced: 'Shared locally',
+    queued: 'Queued',
+    active: 'Active',
+    closed: 'Completed',
+    pending: 'Awaiting review',
+    distinct: 'Cleared as distinct',
+    same: 'Confirmed duplicate',
+    clarification: 'Clarification needed',
+    registered: 'Registered',
+    accepted: 'Accepted',
+    queried: 'Queried',
+    rejected: 'Rejected',
+    draft: 'Draft',
+  };
+  if (register || form || compact) {
+    const tone = [
+      'synced',
+      'active',
+      'distinct',
+      'accepted',
+      'registered',
+    ].includes(value)
+      ? 'success'
+      : ['rejected', 'same'].includes(value)
+        ? 'error'
+        : ['queued', 'pending', 'queried', 'clarification'].includes(value)
+          ? 'warning'
+          : 'muted';
+    const color =
+      tone === 'muted'
+        ? tokens.colors.muted.foreground
+        : tokens.colors[tone].DEFAULT;
+    return (
+      <View className="flex-row items-center gap-1">
+        <View
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: color,
+          }}
+        />
+        <Text className="font-jakarta-medium text-caption" style={{ color }}>
+          {labels[value] ?? value}
+        </Text>
+      </View>
+    );
+  }
   const synced =
     value === 'synced' || value === 'active' || value === 'distinct';
   return (
@@ -192,21 +358,58 @@ export function Status({ value }: { value: string }) {
   );
 }
 
+export function MobileRecordDivider({
+  isLast,
+  inset = 52,
+}: {
+  isLast: boolean;
+  inset?: number;
+}) {
+  return isLast ? null : (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: inset,
+        right: 0,
+        bottom: 0,
+        height: 1,
+        backgroundColor: '#BCCABB',
+      }}
+    />
+  );
+}
+
 export function RecordRow({
   title,
   subtitle,
   trailing,
   onPress,
+  isLast = true,
 }: {
   title: string;
   subtitle?: string;
   trailing?: ReactNode;
   onPress?: () => void;
+  isLast?: boolean;
 }) {
+  const icon = useContext(RegisterContext);
+  const form = useContext(MobileFormContext);
   const content = (
     <>
+      {icon && (
+        <View className="h-10 w-10 items-center justify-center rounded-lg bg-muted">
+          {icon}
+        </View>
+      )}
       <View className="min-w-0 flex-1 gap-1">
-        <Text className="font-jakarta-semibold text-body text-foreground">
+        <Text
+          className={
+            icon || form
+              ? 'font-jakarta-semibold text-h3 text-foreground'
+              : 'font-jakarta-semibold text-body text-foreground'
+          }
+        >
           {title}
         </Text>
         {subtitle && (
@@ -219,6 +422,7 @@ export function RecordRow({
       {onPress && (
         <ChevronRight size={20} color={tokens.colors.primary.DEFAULT} />
       )}
+      {icon && <MobileRecordDivider isLast={isLast} />}
     </>
   );
   return onPress ? (
@@ -226,18 +430,30 @@ export function RecordRow({
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
-      className="min-h-[64px] flex-row items-center gap-3 border-b border-border py-3 active:bg-muted"
+      className={
+        icon
+          ? 'relative min-h-20 flex-row items-center gap-3 py-2 active:bg-muted'
+          : 'min-h-[64px] flex-row items-center gap-3 border-b border-border py-3 active:bg-muted'
+      }
     >
       {content}
     </Pressable>
   ) : (
-    <View className="min-h-[64px] flex-row items-center gap-3 border-b border-border py-3">
+    <View
+      className={
+        icon
+          ? 'relative min-h-20 flex-row items-center gap-3 py-2'
+          : 'min-h-[64px] flex-row items-center gap-3 border-b border-border py-3'
+      }
+    >
       {content}
     </View>
   );
 }
 
 export function Detail({ label, value }: { label: string; value: string }) {
+  const form = useContext(MobileFormContext);
+  if (form) return <FormSummary label={label} value={value} />;
   return (
     <View className="gap-1 border-b border-border pb-3">
       <Text className="font-jakarta-medium text-caption text-muted-foreground">

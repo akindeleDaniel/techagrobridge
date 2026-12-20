@@ -9,8 +9,18 @@ import {
 } from '@/domain/registryRules';
 import { applyFieldCommand, type FieldCommand } from '@/domain/fieldRules';
 import { applyOutputCommand, type OutputCommand } from '@/domain/outputRules';
+import {
+  applyCollectionCommand,
+  type CollectionCommand,
+} from '@/domain/collectionRules';
 import { accountById } from '@/features/demo/accounts';
 import { useSessionStore } from './sessionStore';
+import {
+  applyBatchCommand,
+  isBatchCommand,
+  type BatchCommand,
+} from '@/domain/batchRules';
+import { batchConnected } from './connectivityStore';
 
 const STORAGE_KEY = 'techagrobridge.programme.v1';
 type ActionResult = {
@@ -26,7 +36,12 @@ type AgricultureState = {
   storageError: string | null;
   hydrate: () => Promise<void>;
   dispatch: (
-    command: RegistryCommand | FieldCommand | OutputCommand,
+    command:
+      | RegistryCommand
+      | FieldCommand
+      | OutputCommand
+      | CollectionCommand
+      | BatchCommand,
     expectedAccountId: string,
   ) => Promise<ActionResult>;
 };
@@ -71,10 +86,32 @@ export const useAgricultureStore = create<AgricultureState>((set, get) => ({
       };
     let result: ReturnType<typeof applyRegistryCommand>;
     try {
-      if (command.type === 'saveVisit' || command.type === 'reviewVisit')
+      if (isBatchCommand(command))
+        result = applyBatchCommand(
+          get().data,
+          actor,
+          command,
+          batchConnected(),
+        );
+      else if (command.type === 'saveVisit' || command.type === 'reviewVisit')
         result = applyFieldCommand(get().data, actor, command);
       else if (command.type === 'saveOutput' || command.type === 'reviewOutput')
         result = applyOutputCommand(get().data, actor, command);
+      else if (command.type === 'saveReceipt')
+        result = applyCollectionCommand(get().data, actor, command);
+      else if (command.type === 'sync' && actor.role === 'collection')
+        result = {
+          data: {
+            ...get().data,
+            receipts: get().data.receipts.map((receipt) =>
+              receipt.receiverId === actor.id && receipt.syncStatus === 'queued'
+                ? { ...receipt, syncStatus: 'synced' as const }
+                : receipt,
+            ),
+          },
+          message:
+            'Demo sync complete. Receipts are shared locally; nothing was uploaded.',
+        };
       else {
         result = applyRegistryCommand(get().data, actor, command);
         if (command.type === 'sync') {

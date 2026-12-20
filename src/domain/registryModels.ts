@@ -84,12 +84,75 @@ export type Receipt = {
   outputId: string;
   received: number;
   accepted: number;
+  reference?: string;
+  sourceVersion?: number;
+  declared?: number;
+  rejected?: number;
+  context?: 'partial' | 'final' | 'unknown';
+  receivedAt?: string;
+  receiverId?: string;
+  rejectionReason?: string;
+  discrepancyReason?: string;
+  correctionReason?: string;
+  syncStatus?: SyncStatus;
+  revisions?: ReceiptRevision[];
 };
+export type ReceiptRevision = Pick<
+  Receipt,
+  | 'received'
+  | 'accepted'
+  | 'rejected'
+  | 'context'
+  | 'receivedAt'
+  | 'rejectionReason'
+  | 'discrepancyReason'
+> & { correctedAt: string; correctedBy: string; reason: string };
 export type Batch = {
   id: string;
   reference: string;
   product: Product;
-  status: 'ready' | 'discrepancy' | 'review-pending';
+  status:
+    | 'ready'
+    | 'discrepancy'
+    | 'review-pending'
+    | 'open'
+    | 'reconciled'
+    | 'closed';
+  unit?: 'g' | 'eggs';
+  createdAt?: string;
+  createdBy?: string;
+  physicalQuantity?: number;
+  discrepancyReason?: string;
+  legacyReviewHold?: boolean;
+  history?: BatchEvent[];
+  closure?: {
+    at: string;
+    actorId: string;
+    quantity: number;
+    sources: {
+      allocationId: string;
+      receiptId: string;
+      quantity: number;
+      outputId: string;
+      sourceVersion: number;
+      effectiveSourceVersion: number;
+    }[];
+  };
+};
+export type BatchEvent = {
+  type:
+    | 'created'
+    | 'allocated'
+    | 'removed'
+    | 'physical'
+    | 'reconciled'
+    | 'returned'
+    | 'closed';
+  actorId: string;
+  at: string;
+  reason: string;
+  quantity?: number;
+  receiptId?: string;
 };
 export type Allocation = {
   id: string;

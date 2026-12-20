@@ -13,16 +13,17 @@ export function ProgrammeOverview({
 }: {
   openBatches: () => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const wide = width >= 1280;
   const mobile = width < 900;
   const data = useAgricultureStore((state) => state.data);
   const metrics = getProgrammeMetrics(sharedProgramme(data));
+  const quantityColumns = (width - 72) / fontScale >= 288;
 
   return (
     <View className={mobile ? 'gap-5 pb-4' : 'gap-8 pb-10'}>
       <View
-        className={`overflow-hidden rounded-2xl bg-primary ${mobile ? 'px-1 pb-2 pt-1' : 'px-6 py-8 md:px-10 md:py-10'}`}
+        className={`overflow-hidden rounded-2xl bg-primary ${mobile ? 'p-5' : 'px-6 py-8 md:px-10 md:py-10'}`}
       >
         <Text className="font-jakarta-semibold text-overline uppercase text-secondary">
           TECHAGROBRIDGE AGRICULTURAL PILOT
@@ -144,44 +145,79 @@ export function ProgrammeOverview({
               Shared local records
             </Text>
           </View>
-          <Text className="mt-3 font-jakarta-regular text-label text-muted-foreground">
+          <Text
+            className={`mt-3 font-jakarta-regular ${mobile ? 'text-body' : 'text-label'} text-muted-foreground`}
+          >
             Declared output, received and accepted quantities. Products retain
             their own units.
           </Text>
           <View className="mt-5 border-t border-border">
             {metrics.products.map((item) => (
               <View key={item.product} className="border-b border-border py-5">
-                <View className="flex-row items-center justify-between">
-                  <Text className="font-jakarta-semibold text-body text-foreground">
+                <View
+                  className={
+                    mobile ? 'gap-2' : 'flex-row items-center justify-between'
+                  }
+                >
+                  <Text
+                    className={`font-jakarta-semibold ${mobile ? 'text-h3' : 'text-body'} text-foreground`}
+                  >
                     {item.product}
                   </Text>
                   <Text
-                    className="font-jakarta-medium text-label text-primary"
+                    className={`font-jakarta-medium ${mobile ? 'text-h3' : 'text-label'} text-primary`}
                     style={{ fontVariant: ['tabular-nums'] }}
                   >
                     {number(item.accepted)} {item.unit} accepted
                   </Text>
                 </View>
-                <View className="mt-3 flex-row flex-wrap gap-x-6 gap-y-2">
-                  <Text className="font-jakarta-regular text-label text-muted-foreground">
-                    Declared{' '}
-                    <Text className="font-jakarta-semibold text-foreground">
-                      {number(item.declared)} {item.unit}
+                {mobile ? (
+                  <View
+                    className={`mt-4 gap-3 ${quantityColumns ? 'flex-row' : 'flex-col'}`}
+                  >
+                    {[
+                      { label: 'Declared', value: item.declared },
+                      { label: 'Received', value: item.received },
+                      { label: 'Allocated', value: item.allocated },
+                    ].map((quantity) => (
+                      <View
+                        key={quantity.label}
+                        className="min-w-0 flex-1 gap-1"
+                      >
+                        <Text className="font-jakarta-regular text-label text-muted-foreground">
+                          {quantity.label}
+                        </Text>
+                        <Text
+                          className="font-jakarta-medium text-body text-foreground"
+                          style={{ fontVariant: ['tabular-nums'] }}
+                        >
+                          {number(quantity.value)} {item.unit}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <View className="mt-3 flex-row flex-wrap gap-x-6 gap-y-2">
+                    <Text className="font-jakarta-regular text-label text-muted-foreground">
+                      Declared{' '}
+                      <Text className="font-jakarta-semibold text-foreground">
+                        {number(item.declared)} {item.unit}
+                      </Text>
                     </Text>
-                  </Text>
-                  <Text className="font-jakarta-regular text-label text-muted-foreground">
-                    Received{' '}
-                    <Text className="font-jakarta-semibold text-foreground">
-                      {number(item.received)} {item.unit}
+                    <Text className="font-jakarta-regular text-label text-muted-foreground">
+                      Received{' '}
+                      <Text className="font-jakarta-semibold text-foreground">
+                        {number(item.received)} {item.unit}
+                      </Text>
                     </Text>
-                  </Text>
-                  <Text className="font-jakarta-regular text-label text-muted-foreground">
-                    Allocated{' '}
-                    <Text className="font-jakarta-semibold text-foreground">
-                      {number(item.allocated)} {item.unit}
+                    <Text className="font-jakarta-regular text-label text-muted-foreground">
+                      Allocated{' '}
+                      <Text className="font-jakarta-semibold text-foreground">
+                        {number(item.allocated)} {item.unit}
+                      </Text>
                     </Text>
-                  </Text>
-                </View>
+                  </View>
+                )}
                 <View className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
                   <View
                     className="h-full rounded-full bg-primary"
@@ -214,7 +250,9 @@ export function ProgrammeOverview({
           <Text className="mt-2 font-jakarta-semibold text-h3 text-primary">
             Attention required
           </Text>
-          <Text className="mt-2 font-jakarta-regular text-label text-muted-foreground">
+          <Text
+            className={`mt-2 font-jakarta-regular ${mobile ? 'text-body' : 'text-label'} text-muted-foreground`}
+          >
             {metrics.openIssues.length} batches with unresolved conditions ·{' '}
             {metrics.readyBatches} ready for closure review
           </Text>
@@ -246,7 +284,7 @@ export function ProgrammeOverview({
         </View>
       </View>
       <Text
-        className={`font-jakarta-regular text-caption ${mobile ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+        className={`font-jakarta-regular ${mobile ? 'text-label' : 'text-caption'} text-muted-foreground`}
       >
         Figures reflect shared fictional records stored on this device. No
         remote synchronisation or live period trends.

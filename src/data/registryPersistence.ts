@@ -158,14 +158,96 @@ const dataset = z.object({
     }),
   ),
   receipts: z.array(
-    z.object({ id, outputId: id, received: count, accepted: count }),
+    z.object({
+      id,
+      outputId: id,
+      received: count,
+      accepted: count,
+      reference: text.optional(),
+      sourceVersion: z.number().int().positive().optional(),
+      declared: count.optional(),
+      rejected: count.optional(),
+      context: z.enum(['partial', 'final', 'unknown']).optional(),
+      receivedAt: text.optional(),
+      receiverId: text.optional(),
+      rejectionReason: text.optional(),
+      discrepancyReason: text.optional(),
+      correctionReason: text.optional(),
+      syncStatus: sync.optional(),
+      revisions: z
+        .array(
+          z.object({
+            received: count,
+            accepted: count,
+            rejected: count,
+            context: z.enum(['partial', 'final', 'unknown']),
+            receivedAt: text,
+            rejectionReason: text,
+            discrepancyReason: text,
+            correctedAt: text,
+            correctedBy: id,
+            reason: text,
+          }),
+        )
+        .optional(),
+    }),
   ),
   batches: z.array(
     z.object({
       id,
       reference: id,
       product,
-      status: z.enum(['ready', 'discrepancy', 'review-pending']),
+      status: z.enum([
+        'ready',
+        'discrepancy',
+        'review-pending',
+        'open',
+        'reconciled',
+        'closed',
+      ]),
+      unit: z.enum(['g', 'eggs']).optional(),
+      createdAt: text.optional(),
+      createdBy: id.optional(),
+      physicalQuantity: count.optional(),
+      discrepancyReason: text.optional(),
+      legacyReviewHold: z.boolean().optional(),
+      history: z
+        .array(
+          z.object({
+            type: z.enum([
+              'created',
+              'allocated',
+              'removed',
+              'physical',
+              'reconciled',
+              'returned',
+              'closed',
+            ]),
+            actorId: id,
+            at: text,
+            reason: text,
+            quantity: count.optional(),
+            receiptId: id.optional(),
+          }),
+        )
+        .optional(),
+      closure: z
+        .object({
+          at: text,
+          actorId: id,
+          quantity: count,
+          sources: z.array(
+            z.object({
+              allocationId: id,
+              receiptId: id,
+              quantity: count,
+              outputId: id,
+              sourceVersion: z.number().int().positive(),
+              effectiveSourceVersion: z.number().int().positive(),
+            }),
+          ),
+        })
+        .optional(),
     }),
   ),
   allocations: z.array(
@@ -196,7 +278,13 @@ const dataset = z.object({
   visits: z.array(visit).default([]),
 });
 const snapshot = z.object({
-  version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  version: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+  ]),
   data: dataset,
 });
 
@@ -230,7 +318,16 @@ export function decodeProgramme(raw: string): ProgrammeData {
     ) ||
     d.receipts.some(
       (r) =>
-        r.accepted > r.received || !d.outputs.some((o) => o.id === r.outputId),
+        r.accepted > r.received ||
+        (r.rejected !== undefined && r.accepted !== r.received - r.rejected) ||
+        (r.sourceVersion !== undefined &&
+          !d.outputs.some(
+            (o) =>
+              o.id === r.outputId &&
+              (!o.versions ||
+                o.versions.some((v) => v.number === r.sourceVersion)),
+          )) ||
+        !d.outputs.some((o) => o.id === r.outputId),
     ) ||
     d.allocations.some(
       (a) =>
@@ -239,6 +336,40 @@ export function decodeProgramme(raw: string): ProgrammeData {
           (r) =>
             r.id === a.receiptId && r.accepted === a.quantity && a.quantity > 0,
         ),
+    ) ||
+    d.batches.some(
+      (batch) =>
+        (batch.unit !== undefined &&
+          batch.unit !== (batch.product === 'Eggs' ? 'eggs' : 'g')) ||
+        (batch.status === 'closed' && !batch.closure) ||
+        (batch.closure !== undefined &&
+          (batch.status !== 'closed' ||
+            batch.closure.quantity !==
+              batch.closure.sources.reduce(
+                (sum, source) => sum + source.quantity,
+                0,
+              ) ||
+            batch.physicalQuantity !== batch.closure.quantity ||
+            batch.closure.sources.length !==
+              d.allocations.filter(
+                (allocation) => allocation.batchId === batch.id,
+              ).length ||
+            batch.closure.sources.some(
+              (source) =>
+                !d.allocations.some(
+                  (allocation) =>
+                    allocation.batchId === batch.id &&
+                    allocation.id === source.allocationId &&
+                    allocation.receiptId === source.receiptId &&
+                    allocation.quantity === source.quantity &&
+                    d.receipts.some(
+                      (receipt) =>
+                        receipt.id === source.receiptId &&
+                        receipt.outputId === source.outputId &&
+                        (receipt.sourceVersion ?? 1) === source.sourceVersion,
+                    ),
+                ),
+            ))),
     ) ||
     new Set(d.allocations.map((a) => a.receiptId)).size !==
       d.allocations.length ||
@@ -280,5 +411,5 @@ export function decodeProgramme(raw: string): ProgrammeData {
   return d;
 }
 export function encodeProgramme(data: ProgrammeData): string {
-  return JSON.stringify({ version: 3, data });
+  return JSON.stringify({ version: 5, data });
 }

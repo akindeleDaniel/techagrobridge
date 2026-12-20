@@ -234,10 +234,13 @@ export default function AccountScreen() {
                 </Text>
               </View>
             )}
-            <View className="mt-6 self-start">
+            <View className="mb-6 mt-6 w-full">
               <AppButton
                 label="Return to role selection"
                 variant="outline"
+                icon={
+                  <ArrowLeft size={20} color={tokens.colors.primary.DEFAULT} />
+                }
                 disabled={pending !== null}
                 onPress={() => void returnToEntry()}
               />
