@@ -1,3 +1,7 @@
+import {
+  batchConnected,
+  useConnectivityStore,
+} from '@/stores/connectivityStore';
 import { MobileFormScope, FormPair } from '@/features/registry/MobileForm';
 import { useMobileHeader } from '@/features/registry/MobileListingContext';
 import { Sprout, Plus } from 'lucide-react-native';
@@ -56,6 +60,7 @@ export function OutputWorkspace({
   initialRecordId?: string;
   onNavigate?: () => void;
 }) {
+  const connected = useConnectivityStore(batchConnected);
   const data = useAgricultureStore((state) => state.data);
   const busy = useAgricultureStore((state) => state.busy);
   const dispatch = useAgricultureStore((state) => state.dispatch);
@@ -415,17 +420,17 @@ export function OutputWorkspace({
                       <AppButton
                         label="Accept"
                         onPress={() => void review('accepted')}
-                        disabled={busy}
+                        disabled={busy || !connected}
                       />
                       <AppButton
                         label="Query"
                         onPress={() => void review('queried')}
-                        disabled={busy}
+                        disabled={busy || !connected}
                       />
                       <AppButton
                         label="Reject"
                         onPress={() => void review('rejected')}
-                        disabled={busy}
+                        disabled={busy || !connected}
                       />
                     </View>
                   </>

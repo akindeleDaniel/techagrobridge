@@ -1,3 +1,4 @@
+import { SyncStatus } from '@/components/SyncStatus';
 import { useState } from 'react';
 import { Boxes } from 'lucide-react-native';
 import { Text, View } from 'react-native';
@@ -152,24 +153,7 @@ export function BatchWorkspace({
             onPress={back}
           />
         )}
-        <View className="gap-3">
-          <Choice
-            label="Connectivity"
-            value={connectivity.mode}
-            onChange={connectivity.setMode}
-            options={[
-              { value: 'auto', label: 'Automatic' },
-              { value: 'online', label: 'Demo online' },
-              { value: 'offline', label: 'Demo offline' },
-            ]}
-          />
-          <Text className="font-jakarta-regular text-caption text-muted-foreground">
-            {connected
-              ? 'Batch changes available · saved locally only.'
-              : 'Offline or connectivity unknown · batch changes unavailable.'}{' '}
-            No agricultural data is uploaded.
-          </Text>
-        </View>
+        <SyncStatus account={account} controls />
         {message && <Notice message={message} error={error} />}
         {mode === 'list' && (
           <RegisterPanel mobile={mobile} icon={Boxes}>

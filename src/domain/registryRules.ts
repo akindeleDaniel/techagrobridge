@@ -1,3 +1,4 @@
+import { applySimulatedSync, syncQueue } from './syncRules';
 import type {
   Cycle,
   DuplicateCase,
@@ -239,32 +240,7 @@ export function visibleRegistry(
 }
 
 export function registryQueueCount(data: ProgrammeData, actor: RegistryActor) {
-  const owned = visibleRegistry(data, actor);
-  return (
-    [
-      ...owned.farmers,
-      ...owned.farms,
-      ...owned.units,
-      ...owned.cycles,
-      ...owned.duplicates,
-    ].filter((item) => item.syncStatus === 'queued').length +
-    owned.cycles.filter((c) => c.pendingClose && c.syncStatus === 'synced')
-      .length +
-    owned.visits.reduce(
-      (sum, visit) =>
-        sum +
-        visit.versions.filter((version) => version.syncStatus === 'queued')
-          .length,
-      0,
-    ) +
-    owned.outputs.reduce(
-      (sum, output) =>
-        sum +
-        (output.versions?.filter((version) => version.syncStatus === 'queued')
-          .length ?? 0),
-      0,
-    )
-  );
+  return syncQueue(data, actor).length;
 }
 
 function validateEnrollment(input: EnrolmentInput) {
@@ -620,28 +596,8 @@ export function applyRegistryCommand(
       };
     }
     case 'sync': {
-      const mark = <T extends { id: string; syncStatus: 'queued' | 'synced' }>(
-        rows: T[],
-        eligible: T[],
-      ): T[] =>
-        rows.map((row) =>
-          eligible.some((e) => e.id === row.id)
-            ? { ...row, syncStatus: 'synced' }
-            : row,
-        );
       return {
-        data: {
-          ...data,
-          farmers: mark(data.farmers, owned.farmers),
-          farms: mark(data.farms, owned.farms),
-          units: mark(data.units, owned.units),
-          cycles: mark(data.cycles, owned.cycles).map((c) =>
-            owned.cycles.some((o) => o.id === c.id) && c.pendingClose
-              ? { ...c, status: 'closed', pendingClose: false }
-              : c,
-          ),
-          duplicates: mark(data.duplicates, owned.duplicates),
-        },
+        data: applySimulatedSync(data, actor).data,
         message:
           'Demo sync complete. Records are shared locally; nothing was uploaded.',
       };

@@ -16,6 +16,7 @@ import tokens from '@/theme/tokens.json';
 import { useAgricultureStore } from '@/stores/agricultureStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { monitorConnectivity } from '@/data/monitorConnectivity';
+import { startSimulatedSync } from '@/data/simulatedSync';
 
 export default function RootLayout() {
   const { width } = useWindowDimensions();
@@ -28,6 +29,7 @@ export default function RootLayout() {
     void hydrateAgriculture();
   }, [hydrate, hydrateAgriculture]);
   useEffect(monitorConnectivity, []);
+  useEffect(startSimulatedSync, []);
   const [fontsLoaded, fontError] = useFonts({
     [tokens.fonts
       .regular]: require('../../assets/fonts/PlusJakartaSans-Regular.ttf'),

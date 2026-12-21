@@ -1,3 +1,4 @@
+import { SyncStatus } from '@/components/SyncStatus';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react-native';
@@ -122,7 +123,8 @@ export default function AccountScreen() {
           }}
           className="pt-6"
         >
-          <View style={{ width: wide ? 280 : undefined }}>
+          <View className="gap-4" style={{ width: wide ? 280 : undefined }}>
+            {active && <SyncStatus account={active} controls />}
             <View className="rounded-xl border border-border bg-surface p-5">
               <Text className="font-jakarta-semibold text-overline uppercase text-muted-foreground">
                 Current workspace

@@ -1,3 +1,7 @@
+import {
+  batchConnected,
+  useConnectivityStore,
+} from '@/stores/connectivityStore';
 import { MobileFormScope, FormPair } from '@/features/registry/MobileForm';
 import { useMobileHeader } from '@/features/registry/MobileListingContext';
 import { CalendarDays, Plus } from 'lucide-react-native';
@@ -64,6 +68,7 @@ export function FieldWorkspace({
   listHeader?: ReactNode;
   initialRecordId?: string;
 }) {
+  const connected = useConnectivityStore(batchConnected);
   const data = useAgricultureStore((state) => state.data);
   const busy = useAgricultureStore((state) => state.busy);
   const dispatch = useAgricultureStore((state) => state.dispatch);
@@ -474,17 +479,17 @@ export function FieldWorkspace({
                       <AppButton
                         label="Accept"
                         onPress={() => void decide('accepted')}
-                        disabled={busy}
+                        disabled={busy || !connected}
                       />
                       <AppButton
                         label="Query"
                         onPress={() => void decide('queried')}
-                        disabled={busy}
+                        disabled={busy || !connected}
                       />
                       <AppButton
                         label="Reject"
                         onPress={() => void decide('rejected')}
-                        disabled={busy}
+                        disabled={busy || !connected}
                       />
                     </View>
                   </>

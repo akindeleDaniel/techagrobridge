@@ -1,3 +1,4 @@
+import { SyncStatus } from '@/components/SyncStatus';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState, type ComponentRef } from 'react';
@@ -449,6 +450,11 @@ export function WorkspaceScreen({
             >
               {account.name} · {account.assignment}
             </Text>
+          </View>
+        )}
+        {item === 'Home' && (role === 'field' || role === 'collection') && (
+          <View className="mb-4">
+            <SyncStatus account={account} />
           </View>
         )}
         <SectionContent

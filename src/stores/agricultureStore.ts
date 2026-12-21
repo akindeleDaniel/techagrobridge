@@ -21,6 +21,7 @@ import {
   type BatchCommand,
 } from '@/domain/batchRules';
 import { batchConnected } from './connectivityStore';
+import { applySimulatedSync } from '@/domain/syncRules';
 
 const STORAGE_KEY = 'techagrobridge.programme.v1';
 type ActionResult = {
@@ -34,6 +35,16 @@ type AgricultureState = {
   ready: boolean;
   busy: boolean;
   storageError: string | null;
+  syncError: string | null;
+  syncMessage: string;
+  syncingKeys: string[];
+  failedSyncKeys: string[];
+  failNextSync: boolean;
+  armSyncFailure: () => void;
+  processQueue: (
+    expectedAccountId?: string,
+    retry?: boolean,
+  ) => Promise<ActionResult>;
   hydrate: () => Promise<void>;
   dispatch: (
     command:
@@ -51,9 +62,90 @@ export const useAgricultureStore = create<AgricultureState>((set, get) => ({
   ready: false,
   busy: false,
   storageError: null,
+  syncError: null,
+  syncMessage: '',
+  syncingKeys: [],
+  failedSyncKeys: [],
+  failNextSync: false,
+  armSyncFailure: () => set({ failNextSync: !get().failNextSync }),
+  processQueue: async (expectedAccountId, retry = false) => {
+    const actor = expectedAccountId
+      ? accountById(expectedAccountId)
+      : undefined;
+    if (
+      expectedAccountId &&
+      (!actor ||
+        !useSessionStore.getState().ready ||
+        useSessionStore.getState().accountId !== expectedAccountId)
+    )
+      return {
+        ok: false,
+        message: 'Account changed. Reopen the correct workspace.',
+      };
+    if (!get().ready || get().busy)
+      return {
+        ok: false,
+        message:
+          'Local records are unavailable or another change is being saved.',
+      };
+    if (!batchConnected())
+      return {
+        ok: false,
+        message:
+          'Offline or connectivity unknown. Records remain queued on this device.',
+      };
+    if (get().syncError && !retry)
+      return { ok: false, message: get().syncError! };
+    const result = applySimulatedSync(get().data, actor ?? undefined);
+    if (!result.processed.length) {
+      const message = result.remaining.length
+        ? 'Queued records are waiting for dependencies or clearance.'
+        : 'No eligible records are queued.';
+      set({
+        syncMessage: message,
+        ...(retry ? { syncError: null, failedSyncKeys: [] } : {}),
+      });
+      return { ok: true, message };
+    }
+    set({
+      busy: true,
+      syncingKeys: result.processed,
+      syncError: null,
+      syncMessage: 'Simulating local synchronisation. Nothing is uploaded.',
+    });
+    try {
+      if (get().failNextSync) {
+        set({ failNextSync: false });
+        throw new Error('demo failure');
+      }
+      await AsyncStorage.setItem(STORAGE_KEY, encodeProgramme(result.data));
+      const message =
+        'Demo sync complete. Records are shared locally; nothing was uploaded.';
+      set({ data: result.data, failedSyncKeys: [], syncMessage: message });
+      return { ok: true, message };
+    } catch {
+      const message =
+        'Local simulation could not complete. Records remain queued. Retry when ready.';
+      set({
+        syncError: message,
+        failedSyncKeys: result.processed,
+        syncMessage: '',
+      });
+      return { ok: false, message };
+    } finally {
+      set({ busy: false, syncingKeys: [] });
+    }
+  },
   hydrate: async () => {
     if (get().busy || get().ready) return;
-    set({ busy: true, storageError: null });
+    set({
+      busy: true,
+      storageError: null,
+      syncError: null,
+      syncMessage: '',
+      syncingKeys: [],
+      failedSyncKeys: [],
+    });
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       const data = stored ? decodeProgramme(stored) : createProgrammeData();
@@ -84,6 +176,17 @@ export const useAgricultureStore = create<AgricultureState>((set, get) => ({
         ok: false,
         message: 'Account changed. Reopen the correct workspace.',
       };
+    if (command.type === 'sync')
+      return get().processQueue(expectedAccountId, true);
+    if (
+      ['reviewVisit', 'reviewOutput', 'resolve'].includes(command.type) &&
+      !batchConnected()
+    )
+      return {
+        ok: false,
+        message:
+          'Supervisory reviews require simulated connectivity. Reconnect or choose Demo online.',
+      };
     let result: ReturnType<typeof applyRegistryCommand>;
     try {
       if (isBatchCommand(command))
@@ -99,63 +202,7 @@ export const useAgricultureStore = create<AgricultureState>((set, get) => ({
         result = applyOutputCommand(get().data, actor, command);
       else if (command.type === 'saveReceipt')
         result = applyCollectionCommand(get().data, actor, command);
-      else if (command.type === 'sync' && actor.role === 'collection')
-        result = {
-          data: {
-            ...get().data,
-            receipts: get().data.receipts.map((receipt) =>
-              receipt.receiverId === actor.id && receipt.syncStatus === 'queued'
-                ? { ...receipt, syncStatus: 'synced' as const }
-                : receipt,
-            ),
-          },
-          message:
-            'Demo sync complete. Receipts are shared locally; nothing was uploaded.',
-        };
-      else {
-        result = applyRegistryCommand(get().data, actor, command);
-        if (command.type === 'sync') {
-          result = {
-            ...result,
-            data: {
-              ...result.data,
-              visits: result.data.visits.map((visit) =>
-                visit.officerId !== actor.id ||
-                !result.data.cycles.some(
-                  (cycle) =>
-                    cycle.id === visit.cycleId && cycle.syncStatus === 'synced',
-                )
-                  ? visit
-                  : {
-                      ...visit,
-                      versions: visit.versions.map((version) =>
-                        version.syncStatus === 'queued'
-                          ? { ...version, syncStatus: 'synced' as const }
-                          : version,
-                      ),
-                    },
-              ),
-              outputs: result.data.outputs.map((output) =>
-                output.officerId !== actor.id ||
-                !result.data.cycles.some(
-                  (cycle) =>
-                    cycle.id === output.cycleId &&
-                    cycle.syncStatus === 'synced',
-                )
-                  ? output
-                  : {
-                      ...output,
-                      versions: output.versions?.map((version) =>
-                        version.syncStatus === 'queued'
-                          ? { ...version, syncStatus: 'synced' as const }
-                          : version,
-                      ),
-                    },
-              ),
-            },
-          };
-        }
-      }
+      else result = applyRegistryCommand(get().data, actor, command);
     } catch (error) {
       return {
         ok: false,

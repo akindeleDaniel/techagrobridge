@@ -1,3 +1,7 @@
+import {
+  batchConnected,
+  useConnectivityStore,
+} from '@/stores/connectivityStore';
 import { MobileFormScope, FormPair } from './MobileForm';
 import { useMobileHeader } from './MobileListingContext';
 import {
@@ -111,6 +115,7 @@ function DuplicateDecision({
   busy: boolean;
   onReview: (command: RegistryCommand) => Promise<void>;
 }) {
+  const connected = useConnectivityStore(batchConnected);
   const [status, setStatus] = useState<'distinct' | 'same' | 'clarification'>(
     'clarification',
   );
@@ -136,7 +141,7 @@ function DuplicateDecision({
       />
       <AppButton
         label="Save review decision"
-        disabled={busy || !reason.trim()}
+        disabled={busy || !connected || !reason.trim()}
         onPress={() =>
           void onReview({ type: 'resolve', id: item.id, status, reason })
         }

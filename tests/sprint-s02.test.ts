@@ -1,3 +1,4 @@
+import { useConnectivityStore } from '@/stores/connectivityStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createProgrammeData } from '@/data/seed/programme';
 import { decodeProgramme, encodeProgramme } from '@/data/registryPersistence';
@@ -12,6 +13,17 @@ import {
 import { useAgricultureStore } from '@/stores/agricultureStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import type { EnrolmentInput, RegistryActor } from '@/domain/registryModels';
+
+beforeEach(() => {
+  useConnectivityStore.setState({ mode: 'online', detected: true });
+  useAgricultureStore.setState({
+    syncError: null,
+    syncMessage: '',
+    syncingKeys: [],
+    failedSyncKeys: [],
+    failNextSync: false,
+  });
+});
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual(

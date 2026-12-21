@@ -87,10 +87,10 @@ test('assignment, draft privacy, persistence and simulated sync', () => {
     false,
   );
   data = applyRegistryCommand(data, esther, { type: 'sync' }, now).data;
-  // The store adds visits to the existing sync transaction; the domain result keeps the queue intact.
+  // Registry and visit queues now use one dependency-aware local transition.
   expect(
     data.visits.find((v) => v.id === saved.id)?.versions[0].syncStatus,
-  ).toBe('queued');
+  ).toBe('synced');
 });
 
 test('v1 S02 snapshot remains readable with no visits and unchanged totals', () => {

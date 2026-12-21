@@ -1,3 +1,4 @@
+import { useConnectivityStore } from '@/stores/connectivityStore';
 import { createProgrammeData } from '@/data/seed/programme';
 import { decodeProgramme, encodeProgramme } from '@/data/registryPersistence';
 import { getProgrammeMetrics } from '@/domain/programmeMetrics';
@@ -13,6 +14,17 @@ import { sharedProgramme } from '@/domain/registryRules';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAgricultureStore } from '@/stores/agricultureStore';
 import { useSessionStore } from '@/stores/sessionStore';
+
+beforeEach(() => {
+  useConnectivityStore.setState({ mode: 'online', detected: true });
+  useAgricultureStore.setState({
+    syncError: null,
+    syncMessage: '',
+    syncingKeys: [],
+    failedSyncKeys: [],
+    failNextSync: false,
+  });
+});
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual(
