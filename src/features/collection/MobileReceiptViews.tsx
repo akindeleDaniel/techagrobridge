@@ -453,7 +453,7 @@ export function MobileReceiptDetails({
           />
         ))}
       </Section>
-      {!allocation && (
+      {!allocation && account.role === 'collection' && (
         <AppButton
           label="Correct receipt"
           variant="accent"

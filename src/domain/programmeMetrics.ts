@@ -1,6 +1,7 @@
 import { createProgrammeData } from '@/data/seed/programme';
 import type { ProgrammeData } from '@/domain/registryModels';
 import { effectiveOutputVersion } from '@/domain/outputRules';
+import { batchChecklist, batchState } from '@/domain/batchRules';
 
 export function getProgrammeMetrics(
   data: ProgrammeData = createProgrammeData(),
@@ -49,6 +50,16 @@ export function getProgrammeMetrics(
             0,
           ),
       ),
+      acceptedDeclared: displayQuantity(
+        outputs
+          .filter((output) => productCycleIds.has(output.cycleId))
+          .reduce(
+            (sum, output) =>
+              sum +
+              (effectiveOutputVersion(data, output, 'accepted')?.quantity ?? 0),
+            0,
+          ),
+      ),
       received: displayQuantity(
         productReceipts.reduce((sum, receipt) => sum + receipt.received, 0),
       ),
@@ -66,12 +77,35 @@ export function getProgrammeMetrics(
       ),
     };
   });
+  const batchConditions = Object.fromEntries(
+    batches.map((batch) => [
+      batch.id,
+      batch.status === 'discrepancy'
+        ? ['Physical discrepancy recorded']
+        : batch.status === 'review-pending'
+          ? ['Source review pending']
+          : batchChecklist(data, batch)
+              .filter((item) => !item.ok)
+              .map((item) => item.label),
+    ]),
+  );
   return {
     farmers: farmers.length,
     farms: farms.length,
     activeCycles: cycles.filter((cycle) => cycle.status === 'active').length,
     products,
-    openIssues: batches.filter((batch) => batch.status !== 'ready'),
-    readyBatches: batches.filter((batch) => batch.status === 'ready').length,
+    openIssues: batches.filter((batch) => batchConditions[batch.id].length > 0),
+    readyBatches: batches.filter(
+      (batch) =>
+        batchState(batch) === 'reconciled' &&
+        batchConditions[batch.id].length === 0,
+    ).length,
+    batchCounts: {
+      open: batches.filter((batch) => batchState(batch) === 'open').length,
+      reconciled: batches.filter((batch) => batchState(batch) === 'reconciled')
+        .length,
+      closed: batches.filter((batch) => batchState(batch) === 'closed').length,
+    },
+    batchConditions,
   };
 }

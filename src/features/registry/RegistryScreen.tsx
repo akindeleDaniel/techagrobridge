@@ -5,12 +5,14 @@ import {
   Sprout,
   Users,
   MapPin,
+  ChevronRight,
   RefreshCw,
   UserRoundSearch,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
 import { AppButton } from '@/components/AppButton';
 import type { DuplicateCase, FarmerKind } from '@/domain/registryModels';
 import {
@@ -38,8 +40,10 @@ import {
   Status,
 } from './RegistryControls';
 
+export type RegistryEntry = 'directory' | 'farms' | 'cycles' | 'duplicates';
+
 type Page =
-  | { type: 'home' | 'directory' | 'enrol' | 'duplicates' }
+  | { type: 'home' | 'directory' | 'farms' | 'cycles' | 'enrol' | 'duplicates' }
   | {
       type:
         | 'farmer'
@@ -146,16 +150,22 @@ export function RegistryScreen({
   mobile,
   home,
   onNavigate,
+  initialView = 'directory',
+  initialRecord,
 }: {
   account: StaffAccount;
   mobile: boolean;
   home: boolean;
   onNavigate: () => void;
+  initialView?: RegistryEntry;
+  initialRecord?: { type: 'farmer' | 'farm' | 'unit' | 'case'; id: string };
 }) {
   const data = useAgricultureStore((state) => state.data);
   const busy = useAgricultureStore((state) => state.busy);
   const dispatch = useAgricultureStore((state) => state.dispatch);
-  const [page, setPage] = useState<Page>({ type: home ? 'home' : 'directory' });
+  const [page, setPage] = useState<Page>(
+    initialRecord ?? { type: home ? 'home' : initialView },
+  );
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [feedback, setFeedback] = useState<{
@@ -197,12 +207,15 @@ export function RegistryScreen({
 
   const back = (label: string, next: Page) =>
     mobile &&
-    !['home', 'directory', 'duplicates'].includes(page.type) ? null : (
+    !['home', 'directory', 'duplicates', 'farms', 'cycles'].includes(
+      page.type,
+    ) ? null : (
       <BackLink
         label={label}
         onPress={() => go(next)}
         inverse={
-          mobile && page.type !== 'duplicates' && page.type !== 'directory'
+          mobile &&
+          !['duplicates', 'directory', 'farms', 'cycles'].includes(page.type)
         }
       />
     );
@@ -242,69 +255,150 @@ export function RegistryScreen({
     ).length;
     content = (
       <>
-        <View
-          className={`gap-2 ${mobile ? 'pb-1' : 'rounded-xl bg-primary p-6'}`}
-        >
-          <Text className="font-jakarta-medium text-label text-secondary">
-            Field operations · Agricultural pilot
-          </Text>
-          <Text className="font-jakarta-bold text-h1 text-primary-foreground">
-            Hello, {account.name.split(' ')[0]}.
-          </Text>
-          <Text className="font-jakarta-regular text-body text-primary-foreground">
-            Manage assigned farmers and establish their production records.
-          </Text>
-        </View>
-        <Panel>
-          <Heading title="Your registry" description="Current local records" />
-          <View className="flex-row flex-wrap gap-4">
-            {[
-              { label: 'Farmers', value: view.farmers.length, Icon: Users },
-              { label: 'Farms', value: view.farms.length, Icon: MapPin },
-              {
-                label: 'Active cycles',
-                value: view.cycles.filter((c) => c.status === 'active').length,
-                Icon: Sprout,
-              },
-            ].map(({ label, value, Icon }) => (
-              <View
-                key={label}
-                className="min-w-[80px] flex-1 gap-1 border-l border-border pl-3"
-              >
-                <Icon size={19} color={tokens.colors.primary.DEFAULT} />
-                <Text className="font-jakarta-bold text-kpi text-primary">
-                  {value}
-                </Text>
-                <Text className="font-jakarta-regular text-caption text-muted-foreground">
-                  {label}
-                </Text>
-              </View>
-            ))}
-          </View>
-          {noFarm > 0 && (
-            <Text className="font-jakarta-medium text-label text-warning">
-              {noFarm} {noFarm === 1 ? 'farmer needs' : 'farmers need'} farm
-              setup.
-            </Text>
-          )}
-          <AppButton
-            label="Enrol farmer"
-            variant="accent"
-            onPress={() => go({ type: 'enrol' })}
-          />
-          <AppButton
-            label="Open farmer directory"
-            variant="outline"
-            onPress={() => go({ type: 'directory' })}
-          />
-          {draft && (
+        {mobile ? (
+          <>
+            <DashboardIntro
+              title="Your field operations"
+              name={account.name}
+              assignment={account.assignment}
+            />
+            <DashboardStatistics
+              title="Your registry"
+              items={[
+                {
+                  label: 'Assigned farmers',
+                  note: 'Farmer records',
+                  value: view.farmers.length,
+                  onPress: () => go({ type: 'directory' }),
+                },
+                {
+                  label: 'Established farms',
+                  note: 'Linked farm records',
+                  value: view.farms.length,
+                  onPress: () => go({ type: 'farms' }),
+                },
+                {
+                  label: 'Active cycles',
+                  note: 'Current production',
+                  value: view.cycles.filter(
+                    (cycle) => cycle.status === 'active',
+                  ).length,
+                  onPress: () => go({ type: 'cycles' }),
+                },
+              ]}
+            />
             <AppButton
-              label="Resume enrolment draft"
-              variant="outline"
+              label="Enrol farmer"
+              variant="accent"
               onPress={() => go({ type: 'enrol' })}
             />
-          )}
-        </Panel>
+            {noFarm > 0 && (
+              <Text className="font-jakarta-medium text-label text-warning">
+                {noFarm} farmers need farm setup.
+              </Text>
+            )}
+            <AppButton
+              label="Open farmer directory"
+              variant="outline"
+              onPress={() => go({ type: 'directory' })}
+            />
+            {draft && (
+              <AppButton
+                label="Resume enrolment draft"
+                variant="outline"
+                onPress={() => go({ type: 'enrol' })}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <View
+              className={`gap-2 ${mobile ? 'pb-1' : 'rounded-xl bg-primary p-6'}`}
+            >
+              <Text className="font-jakarta-medium text-label text-secondary">
+                Field operations · Agricultural pilot
+              </Text>
+              <Text className="font-jakarta-bold text-h1 text-primary-foreground">
+                Hello, {account.name.split(' ')[0]}.
+              </Text>
+              <Text className="font-jakarta-regular text-body text-primary-foreground">
+                Manage assigned farmers and establish their production records.
+              </Text>
+            </View>
+            <Panel>
+              <Heading
+                title="Your registry"
+                description="Current local records"
+              />
+              <View className="flex-row flex-wrap gap-4">
+                {[
+                  {
+                    label: 'Farmers',
+                    value: view.farmers.length,
+                    Icon: Users,
+                    destination: 'directory' as const,
+                  },
+                  {
+                    label: 'Farms',
+                    value: view.farms.length,
+                    Icon: MapPin,
+                    destination: 'farms' as const,
+                  },
+                  {
+                    label: 'Active cycles',
+                    value: view.cycles.filter((c) => c.status === 'active')
+                      .length,
+                    Icon: Sprout,
+                    destination: 'cycles' as const,
+                  },
+                ].map(({ label, value, Icon, destination }) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}, ${value}`}
+                    onPress={() => go({ type: destination })}
+                    key={label}
+                    className="min-w-[80px] flex-1 gap-1 border-l border-border pl-3 active:bg-muted focus:border-2 focus:border-border-interactive"
+                  >
+                    <ChevronRight
+                      size={16}
+                      color={tokens.colors.muted.foreground}
+                    />
+                    <Icon size={19} color={tokens.colors.primary.DEFAULT} />
+                    <Text className="font-jakarta-bold text-kpi text-primary">
+                      {value}
+                    </Text>
+                    <Text className="font-jakarta-regular text-caption text-muted-foreground">
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              {noFarm > 0 && (
+                <Text className="font-jakarta-medium text-label text-warning">
+                  {noFarm} {noFarm === 1 ? 'farmer needs' : 'farmers need'} farm
+                  setup.
+                </Text>
+              )}
+              <AppButton
+                label="Enrol farmer"
+                variant="accent"
+                onPress={() => go({ type: 'enrol' })}
+              />
+              <AppButton
+                label="Open farmer directory"
+                variant="outline"
+                onPress={() => go({ type: 'directory' })}
+              />
+              {draft && (
+                <AppButton
+                  label="Resume enrolment draft"
+                  variant="outline"
+                  onPress={() => go({ type: 'enrol' })}
+                />
+              )}
+            </Panel>
+          </>
+        )}
         {queue}
         <Panel>
           <Heading title="Assigned farmers" />
@@ -401,6 +495,54 @@ export function RegistryScreen({
           )}
         </RegisterPanel>
         {queue}
+      </>
+    );
+  } else if (page.type === 'farms' || page.type === 'cycles') {
+    const farms = page.type === 'farms';
+    const records = farms
+      ? view.farms.map((farm) => ({
+          id: farm.id,
+          title: farm.name,
+          farmerId: farm.farmerId,
+          destination: { type: 'farm', id: farm.id } as const,
+        }))
+      : view.cycles
+          .filter((cycle) => cycle.status === 'active')
+          .map((cycle) => {
+            const unit = view.units.find((item) => item.id === cycle.unitId);
+            const farm = view.farms.find((item) => item.id === unit?.farmId);
+            return {
+              id: cycle.id,
+              title: cycle.name,
+              farmerId: farm?.farmerId,
+              destination: { type: 'unit', id: cycle.unitId } as const,
+            };
+          });
+    content = (
+      <>
+        {back(home ? 'Field home' : 'Farmer registry', {
+          type: home ? 'home' : 'directory',
+        })}
+        <RegisterPanel mobile={mobile} icon={farms ? MapPin : Sprout}>
+          <Heading title={farms ? 'Established farms' : 'Active cycles'} />
+          {records.map((record, index) => (
+            <RecordRow
+              key={record.id}
+              title={record.title}
+              subtitle={
+                view.farmers.find((farmer) => farmer.id === record.farmerId)
+                  ?.name
+              }
+              isLast={index === records.length - 1}
+              onPress={() => go(record.destination)}
+            />
+          ))}
+          {!records.length && (
+            <Text className="font-jakarta-regular text-body text-muted-foreground">
+              No accessible {farms ? 'farms' : 'active cycles'}.
+            </Text>
+          )}
+        </RegisterPanel>
       </>
     );
   } else if (page.type === 'enrol' && field) {
@@ -741,7 +883,7 @@ export function RegistryScreen({
           onCancel={() => go({ type: 'unit', id: unit.id })}
         />
       );
-  } else if (page.type === 'duplicates' && (field || supervisor)) {
+  } else if (page.type === 'duplicates' && account.role !== 'collection') {
     content = (
       <>
         {back('Farmer registry', { type: 'directory' })}
@@ -769,7 +911,7 @@ export function RegistryScreen({
         {queue}
       </>
     );
-  } else if (page.type === 'case' && (field || supervisor)) {
+  } else if (page.type === 'case' && account.role !== 'collection') {
     const item = view.duplicates.find((d) => d.id === page.id);
     if (item)
       content = (
@@ -845,7 +987,8 @@ export function RegistryScreen({
   }
 
   const formActive =
-    mobile && !['home', 'directory', 'duplicates'].includes(page.type);
+    mobile &&
+    !['home', 'directory', 'duplicates', 'farms', 'cycles'].includes(page.type);
   const formTitle =
     page.type === 'enrol'
       ? 'Enrol a farmer'

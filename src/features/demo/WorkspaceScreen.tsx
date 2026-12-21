@@ -26,17 +26,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
+import { latestVersion, visibleVisits } from '@/domain/fieldRules';
+import { latestOutputVersion, visibleOutputs } from '@/domain/outputRules';
+import { visibleRegistry } from '@/domain/registryRules';
+import type { RegistryEntry } from '@/features/registry/RegistryScreen';
+import type { CollectionEntry } from '@/features/collection/CollectionWorkspace';
 import { AppButton } from '@/components/AppButton';
 import { RegistryScreen } from '@/features/registry/RegistryScreen';
 import { FieldWorkspace } from '@/features/field/FieldWorkspace';
 import { OutputWorkspace } from '@/features/output/OutputWorkspace';
 import { BatchWorkspace } from '@/features/batches/BatchWorkspace';
 import { CollectionWorkspace } from '@/features/collection/CollectionWorkspace';
-import {
-  Choice,
-  Panel,
-  RegisterPanel,
-} from '@/features/registry/RegistryControls';
+import { Choice, Panel } from '@/features/registry/RegistryControls';
 import {
   MobileListingContext,
   MobileHeaderContext,
@@ -51,6 +53,8 @@ import {
   type Role,
   type StaffAccount,
 } from '@/features/demo/accounts';
+import { ReportsWorkspace } from '@/features/intelligence/ReportsWorkspace';
+import { ExceptionsWorkspace } from '@/features/intelligence/ExceptionsWorkspace';
 import { ProgrammeOverview } from '@/features/intelligence/ProgrammeOverview';
 import { useSessionStore } from '@/stores/sessionStore';
 import tokens from '@/theme/tokens.json';
@@ -69,66 +73,133 @@ const navigationIcons = {
   Reports: FileText,
 };
 
-function SupervisorReviews({
+export function SupervisorReviews({
   account,
   mobile,
   openRegistry,
 }: {
   account: StaffAccount;
   mobile: boolean;
-  openRegistry: () => void;
+  openRegistry: (view?: RegistryEntry) => void;
 }) {
   const [type, setType] = useState<'visits' | 'outputs'>('visits');
+  const [queueVersion, setQueueVersion] = useState(0);
+  const data = useAgricultureStore((state) => state.data);
+  const pendingVisits = visibleVisits(data, account).filter(
+    (visit) => latestVersion(visit).reviewStatus === 'pending',
+  ).length;
+  const pendingOutputs = visibleOutputs(data, account).filter(
+    (output) => latestOutputVersion(data, output).reviewStatus === 'pending',
+  ).length;
+  const investigations = visibleRegistry(data, account).duplicates.filter(
+    (item) => !['registered', 'same'].includes(item.status),
+  ).length;
+  const openQueue = (queue: 'visits' | 'outputs') => {
+    setType(queue);
+    setQueueVersion((version) => version + 1);
+  };
   const options = [
     { value: 'visits', label: 'Field visits' },
     { value: 'outputs', label: 'Agricultural outputs' },
   ] as const;
+  const typeControl = mobile ? (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Submission type"
+      className="w-full flex-row rounded-lg bg-muted p-1"
+    >
+      {options.map((option) => (
+        <Pressable
+          key={option.value}
+          accessibilityRole="radio"
+          accessibilityLabel={option.label}
+          accessibilityState={{ selected: type === option.value }}
+          onPress={() => setType(option.value)}
+          className={`min-h-12 min-w-0 flex-1 items-center justify-center rounded-md px-2 py-2 ${type === option.value ? 'bg-brand-cloud' : ''}`}
+        >
+          <Text className="text-center font-jakarta-medium text-label text-primary">
+            {option.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  ) : (
+    <Panel>
+      <Choice
+        label="Submission type"
+        value={type}
+        options={options}
+        onChange={setType}
+      />
+    </Panel>
+  );
+  const header = mobile ? (
+    <View className="gap-5">
+      <DashboardIntro
+        title="Submission oversight"
+        name={account.name}
+        assignment={account.assignment}
+      />
+      <DashboardStatistics
+        title="Review workspace"
+        items={[
+          {
+            label: 'Pending field visits',
+            note: 'Awaiting review',
+            value: pendingVisits,
+            onPress: () => openQueue('visits'),
+          },
+          {
+            label: 'Pending agricultural outputs',
+            note: 'Awaiting review',
+            value: pendingOutputs,
+            onPress: () => openQueue('outputs'),
+          },
+          {
+            label: 'Duplicate investigations',
+            note: 'Review flagged records',
+            value: investigations,
+            onPress: () => openRegistry('duplicates'),
+          },
+        ]}
+      />
+      <AppButton
+        label="View pending reviews"
+        variant="accent"
+        onPress={() => openQueue('visits')}
+      />
+      {typeControl}
+    </View>
+  ) : undefined;
   return (
     <View className="gap-5">
-      {mobile ? (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Submission type"
-          className="w-full flex-row rounded-lg bg-muted p-1"
-        >
-          {options.map((option) => (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityLabel={option.label}
-              accessibilityState={{ selected: type === option.value }}
-              onPress={() => setType(option.value)}
-              className={`min-h-12 min-w-0 flex-1 items-center justify-center rounded-md px-2 py-2 ${type === option.value ? 'bg-brand-cloud' : ''}`}
-            >
-              <Text className="text-center font-jakarta-medium text-label text-primary">
-                {option.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : (
-        <Panel>
-          <Choice
-            label="Submission type"
-            value={type}
-            options={options}
-            onChange={setType}
-          />
-        </Panel>
-      )}
+      {!mobile && typeControl}
       {type === 'visits' ? (
         <FieldWorkspace
+          key={`visits:${queueVersion}`}
+          listHeader={header}
           account={account}
           mobile={mobile}
           reviews
-          openRegistry={openRegistry}
+          openRegistry={() => openRegistry()}
         />
       ) : (
-        <OutputWorkspace account={account} mobile={mobile} reviews />
+        <OutputWorkspace
+          key={`outputs:${queueVersion}`}
+          account={account}
+          mobile={mobile}
+          reviews
+          listHeader={header}
+        />
       )}
     </View>
   );
 }
+
+type WorkspaceEntry = {
+  registry?: RegistryEntry;
+  collection?: CollectionEntry;
+};
 
 function SectionContent({
   role,
@@ -137,13 +208,15 @@ function SectionContent({
   mobile,
   account,
   onNavigate,
+  entry,
 }: {
   role: Role;
   section: string;
-  navigate: (section: string) => void;
+  navigate: (section: string, entry?: WorkspaceEntry) => void;
   mobile: boolean;
   account: StaffAccount;
   onNavigate: () => void;
+  entry: WorkspaceEntry;
 }) {
   if (role === 'manager' && section === 'Overview')
     return mobile ? (
@@ -151,13 +224,21 @@ function SectionContent({
         account={account}
         mobile
         listHeader={
-          <ProgrammeOverview openBatches={() => navigate('Batches')} />
+          <ProgrammeOverview
+            account={account}
+            openRegistry={(registry) => navigate('Registry', { registry })}
+            openBatches={() => navigate('Batches')}
+          />
         }
         onNavigate={onNavigate}
       />
     ) : (
       <View className="gap-8">
-        <ProgrammeOverview openBatches={() => navigate('Batches')} />
+        <ProgrammeOverview
+          account={account}
+          openRegistry={(registry) => navigate('Registry', { registry })}
+          openBatches={() => navigate('Batches')}
+        />
         <OutputWorkspace account={account} mobile={mobile} />
       </View>
     );
@@ -176,12 +257,19 @@ function SectionContent({
         account={account}
         mobile={mobile}
         home
-        openCollections={() => navigate('Collections')}
+        openCollections={(collection) =>
+          navigate('Collections', { collection })
+        }
       />
     );
   if (role === 'collection' && section === 'Collections')
     return (
-      <CollectionWorkspace key={account.id} account={account} mobile={mobile} />
+      <CollectionWorkspace
+        key={account.id}
+        account={account}
+        mobile={mobile}
+        initialView={entry.collection}
+      />
     );
   if (
     (role === 'field' && (section === 'Home' || section === 'Farmers')) ||
@@ -192,6 +280,7 @@ function SectionContent({
         key={`${account.id}:${section}`}
         account={account}
         mobile={mobile}
+        initialView={entry.registry}
         home={section === 'Home'}
         onNavigate={onNavigate}
       />
@@ -203,7 +292,7 @@ function SectionContent({
         key={account.id}
         account={account}
         mobile={mobile}
-        openRegistry={() => navigate('Registry')}
+        openRegistry={(registry) => navigate('Registry', { registry })}
       />
     );
   }
@@ -217,37 +306,25 @@ function SectionContent({
       />
     );
 
-  const copy: Record<Role, string> = {
-    field:
-      'Field visits, farmer updates and output capture are planned for a later sprint. Your assigned records will appear here when those workflows are built.',
-    supervisor:
-      'Submission review and exception actions are planned for a later sprint. No review decisions can be made here yet.',
-    collection:
-      'Collection capture and reconciliation are planned for a later sprint. The seeded batch register is available for inspection.',
-    manager:
-      'Interactive reports and deeper intelligence are planned for a later sprint. The overview currently shows the shared pilot baseline.',
-  };
-  return (
-    <RegisterPanel
-      mobile={mobile && section === 'Exceptions'}
-      icon={AlertCircle}
-    >
-      <View
-        className={
-          mobile
-            ? 'max-w-2xl gap-3 bg-surface'
-            : 'max-w-2xl rounded-xl border border-border bg-surface p-6'
-        }
-      >
-        <Text className="font-jakarta-semibold text-h4 text-primary">
-          Workspace in preparation
-        </Text>
-        <Text className="mt-3 font-jakarta-regular text-body text-muted-foreground">
-          {copy[role]}
-        </Text>
-      </View>
-    </RegisterPanel>
-  );
+  if (role === 'manager' && section === 'Reports')
+    return (
+      <ReportsWorkspace
+        key={account.id}
+        account={account}
+        mobile={mobile}
+        onNavigate={onNavigate}
+      />
+    );
+  if (role === 'supervisor' && section === 'Exceptions')
+    return (
+      <ExceptionsWorkspace
+        key={account.id}
+        account={account}
+        mobile={mobile}
+        onNavigate={onNavigate}
+      />
+    );
+  return null;
 }
 
 export function WorkspaceScreen({
@@ -274,6 +351,7 @@ export function WorkspaceScreen({
     (item) => item.toLowerCase().replaceAll(' ', '-') === sectionSlug,
   );
   const section = routeSection;
+  const [entry, setEntry] = useState<WorkspaceEntry>({});
 
   if (!ready)
     return (
@@ -313,18 +391,14 @@ export function WorkspaceScreen({
       </SafeAreaView>
     );
   }
-  const navigate = (target: string) => {
+  const navigate = (target: string, nextEntry: WorkspaceEntry = {}) => {
     if (target === section || !destinations[role].includes(target)) return;
+    setEntry(nextEntry);
     router.setParams({ section: target.toLowerCase().replaceAll(' ', '-') });
   };
+  const landing = routeSection === destinations[role][0];
   const mobileListingSurface =
-    !desktop &&
-    (Boolean(mobileHeader) ||
-      (mobileListings > 0 &&
-        !(
-          (role === 'manager' && routeSection === 'Reports') ||
-          (role === 'collection' && routeSection === 'Home')
-        )));
+    !desktop && (landing || Boolean(mobileHeader) || mobileListings > 0);
   const renderPage = (item: string) => {
     const compactContent =
       (role === 'field' &&
@@ -383,6 +457,7 @@ export function WorkspaceScreen({
           navigate={navigate}
           mobile={!desktop}
           account={account}
+          entry={entry}
           onNavigate={() =>
             scrollRefs.current[item]?.scrollTo({ y: 0, animated: false })
           }
@@ -477,7 +552,7 @@ export function WorkspaceScreen({
         )}
         <View className="flex-1">
           <View
-            className={`flex-row items-center justify-between px-5 md:px-8 ${(!desktop && !['Home', 'Overview', 'Reports'].includes(section ?? '')) || (role === 'collection' && !desktop) ? 'py-4' : 'py-3'} ${desktop ? 'border-b border-border bg-surface' : 'bg-primary'}`}
+            className={`flex-row items-center justify-between px-5 md:px-8 ${!desktop && !landing && !['Home', 'Overview', 'Reports'].includes(section ?? '') ? 'py-4' : 'py-3'} ${desktop ? 'border-b border-border bg-surface' : 'bg-primary'}`}
           >
             {!desktop && mobileHeader ? (
               <View className="min-w-0 flex-1 flex-row items-center gap-2">
@@ -507,7 +582,7 @@ export function WorkspaceScreen({
                   {roleNames[role]}
                 </Text>
                 <Text
-                  className={`font-jakarta-semibold ${!desktop && !['Home', 'Overview', 'Reports'].includes(section ?? '') ? 'text-h1' : 'text-h4'} ${desktop ? 'text-primary' : 'text-primary-foreground'}`}
+                  className={`font-jakarta-semibold ${desktop ? 'text-h4' : 'text-h2'} ${desktop ? 'text-primary' : 'text-primary-foreground'}`}
                 >
                   {section}
                 </Text>

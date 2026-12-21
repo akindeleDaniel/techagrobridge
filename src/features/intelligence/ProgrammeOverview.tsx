@@ -1,6 +1,10 @@
-import { ArrowUpRight } from 'lucide-react-native';
+import { ArrowUpRight, ChevronRight } from 'lucide-react-native';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
+import { AppButton } from '@/components/AppButton';
+import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
+import type { StaffAccount } from '@/features/demo/accounts';
+import type { RegistryEntry } from '@/features/registry/RegistryScreen';
 import { getProgrammeMetrics } from '@/domain/programmeMetrics';
 import { sharedProgramme } from '@/domain/registryRules';
 import { useAgricultureStore } from '@/stores/agricultureStore';
@@ -10,8 +14,12 @@ const number = (value: number) => new Intl.NumberFormat('en-NG').format(value);
 
 export function ProgrammeOverview({
   openBatches,
+  account,
+  openRegistry,
 }: {
   openBatches: () => void;
+  account: StaffAccount;
+  openRegistry: (view: RegistryEntry) => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
   const wide = width >= 1280;
@@ -22,99 +30,149 @@ export function ProgrammeOverview({
 
   return (
     <View className={mobile ? 'gap-5 pb-4' : 'gap-8 pb-10'}>
-      <View
-        className={`overflow-hidden rounded-2xl bg-primary ${mobile ? 'p-5' : 'px-6 py-8 md:px-10 md:py-10'}`}
-      >
-        <Text className="font-jakarta-semibold text-overline uppercase text-secondary">
-          TECHAGROBRIDGE AGRICULTURAL PILOT
-        </Text>
-        <Text className="mt-4 max-w-2xl font-jakarta-bold text-h1 text-primary-foreground">
-          A clear view of the programme.
-        </Text>
-        <Text className="mt-3 max-w-2xl font-jakarta-regular text-body text-primary-foreground">
-          Coverage, collection and batch readiness across the fictional
-          Greenfield pilot.
-        </Text>
-        <View className="mt-8 h-px bg-border-interactive" />
-        <View className="mt-5 flex-row flex-wrap gap-x-8 gap-y-3">
-          <Text className="font-jakarta-medium text-label text-primary-foreground">
-            {metrics.products.length} product lines
-          </Text>
-          <Text className="font-jakarta-medium text-label text-primary-foreground">
-            Greenfield Collection Centre
-          </Text>
-          <Text className="font-jakarta-medium text-label text-primary-foreground">
-            Local demonstration snapshot
-          </Text>
-        </View>
-      </View>
+      {mobile ? (
+        <>
+          <DashboardIntro
+            title="Programme performance"
+            name={account.name}
+            assignment={account.assignment}
+          />
+          <DashboardStatistics
+            title="Programme at a glance"
+            items={[
+              {
+                label: 'Registered farmers',
+                note: 'Unique people',
+                value: metrics.farmers,
+                onPress: () => openRegistry('directory'),
+              },
+              {
+                label: 'Established farms',
+                note: 'Linked farm records',
+                value: metrics.farms,
+                onPress: () => openRegistry('farms'),
+              },
+              {
+                label: 'Active cycles',
+                note: 'Crop and poultry',
+                value: metrics.activeCycles,
+                onPress: () => openRegistry('cycles'),
+              },
+            ]}
+          />
+          <AppButton
+            label="Review batches"
+            variant="accent"
+            onPress={openBatches}
+          />
+        </>
+      ) : (
+        <>
+          <View
+            className={`overflow-hidden rounded-2xl bg-primary ${mobile ? 'p-5' : 'px-6 py-8 md:px-10 md:py-10'}`}
+          >
+            <Text className="font-jakarta-semibold text-overline uppercase text-secondary">
+              TECHAGROBRIDGE AGRICULTURAL PILOT
+            </Text>
+            <Text className="mt-4 max-w-2xl font-jakarta-bold text-h1 text-primary-foreground">
+              A clear view of the programme.
+            </Text>
+            <Text className="mt-3 max-w-2xl font-jakarta-regular text-body text-primary-foreground">
+              Coverage, collection and batch readiness across the fictional
+              Greenfield pilot.
+            </Text>
+            <View className="mt-8 h-px bg-border-interactive" />
+            <View className="mt-5 flex-row flex-wrap gap-x-8 gap-y-3">
+              <Text className="font-jakarta-medium text-label text-primary-foreground">
+                {metrics.products.length} product lines
+              </Text>
+              <Text className="font-jakarta-medium text-label text-primary-foreground">
+                Greenfield Collection Centre
+              </Text>
+              <Text className="font-jakarta-medium text-label text-primary-foreground">
+                Local demonstration snapshot
+              </Text>
+            </View>
+          </View>
 
-      <View
-        className={
-          mobile ? 'rounded-xl border border-border bg-surface p-5' : ''
-        }
-      >
-        <Text className="font-jakarta-semibold text-overline uppercase text-muted-foreground">
-          PROGRAMME AT A GLANCE
-        </Text>
-        <View
-          className={
-            mobile
-              ? 'mt-3 border-t border-border'
-              : 'mt-4 border-y border-border'
-          }
-          style={{ flexDirection: mobile ? 'column' : 'row' }}
-        >
-          {[
-            {
-              label: 'Registered farmers',
-              value: metrics.farmers,
-              note: 'Unique people',
-            },
-            {
-              label: 'Established farms',
-              value: metrics.farms,
-              note: 'Linked farm records',
-            },
-            {
-              label: 'Active cycles',
-              value: metrics.activeCycles,
-              note: 'Crop and poultry',
-            },
-          ].map((metric, index) => (
+          <View
+            className={
+              mobile ? 'rounded-xl border border-border bg-surface p-5' : ''
+            }
+          >
+            <Text className="font-jakarta-semibold text-overline uppercase text-muted-foreground">
+              PROGRAMME AT A GLANCE
+            </Text>
             <View
-              key={metric.label}
               className={
                 mobile
-                  ? `flex-row items-center justify-between gap-3 py-3 ${index > 0 ? 'border-t border-border' : ''}`
-                  : `min-w-0 flex-1 py-5 ${index > 0 ? 'border-l border-border pl-5' : ''}`
+                  ? 'mt-3 border-t border-border'
+                  : 'mt-4 border-y border-border'
               }
+              style={{ flexDirection: mobile ? 'column' : 'row' }}
             >
-              <View className={mobile ? 'flex-1' : ''}>
-                <Text className="font-jakarta-medium text-label text-muted-foreground">
-                  {metric.label}
-                </Text>
-                {mobile && (
-                  <Text className="mt-1 font-jakarta-regular text-caption text-muted-foreground">
-                    {metric.note}
+              {[
+                {
+                  label: 'Registered farmers',
+                  destination: 'directory' as const,
+                  value: metrics.farmers,
+                  note: 'Unique people',
+                },
+                {
+                  label: 'Established farms',
+                  destination: 'farms' as const,
+                  value: metrics.farms,
+                  note: 'Linked farm records',
+                },
+                {
+                  label: 'Active cycles',
+                  destination: 'cycles' as const,
+                  value: metrics.activeCycles,
+                  note: 'Crop and poultry',
+                },
+              ].map((metric, index) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${metric.label}, ${metric.value}`}
+                  onPress={() => openRegistry(metric.destination)}
+                  key={metric.label}
+                  className={
+                    mobile
+                      ? `flex-row items-center justify-between gap-3 py-3 ${index > 0 ? 'border-t border-border' : ''}`
+                      : `min-w-0 flex-1 py-5 active:bg-muted focus:border-2 focus:border-border-interactive ${index > 0 ? 'border-l border-border pl-5' : ''}`
+                  }
+                >
+                  <View className={mobile ? 'flex-1' : ''}>
+                    <Text className="font-jakarta-medium text-label text-muted-foreground">
+                      {metric.label}
+                    </Text>
+                    {mobile && (
+                      <Text className="mt-1 font-jakarta-regular text-caption text-muted-foreground">
+                        {metric.note}
+                      </Text>
+                    )}
+                  </View>
+                  <Text
+                    className={`${mobile ? '' : 'mt-2'} font-jakarta-bold text-kpi text-primary`}
+                    style={{ fontVariant: ['tabular-nums'] }}
+                  >
+                    {number(metric.value)}
                   </Text>
-                )}
-              </View>
-              <Text
-                className={`${mobile ? '' : 'mt-2'} font-jakarta-bold text-kpi text-primary`}
-                style={{ fontVariant: ['tabular-nums'] }}
-              >
-                {number(metric.value)}
-              </Text>
-              {!mobile && (
-                <Text className="mt-1 font-jakarta-regular text-caption text-muted-foreground">
-                  {metric.note}
-                </Text>
-              )}
+                  {!mobile && (
+                    <Text className="mt-1 font-jakarta-regular text-caption text-muted-foreground">
+                      {metric.note}
+                    </Text>
+                  )}
+                  <ChevronRight
+                    size={16}
+                    color={tokens.colors.muted.foreground}
+                  />
+                </Pressable>
+              ))}
             </View>
-          ))}
-        </View>
-      </View>
+          </View>
+        </>
+      )}
 
       <View
         style={{
@@ -173,16 +231,20 @@ export function ProgrammeOverview({
                 </View>
                 {mobile ? (
                   <View
-                    className={`mt-4 gap-3 ${quantityColumns ? 'flex-row' : 'flex-col'}`}
+                    className={`mt-4 gap-3 ${quantityColumns ? 'flex-row flex-wrap' : 'flex-col'}`}
                   >
                     {[
-                      { label: 'Declared', value: item.declared },
+                      { label: 'Reported output', value: item.declared },
+                      {
+                        label: 'Accepted output',
+                        value: item.acceptedDeclared,
+                      },
                       { label: 'Received', value: item.received },
                       { label: 'Allocated', value: item.allocated },
                     ].map((quantity) => (
                       <View
                         key={quantity.label}
-                        className="min-w-0 flex-1 gap-1"
+                        className="min-w-[100px] flex-1 gap-1"
                       >
                         <Text className="font-jakarta-regular text-label text-muted-foreground">
                           {quantity.label}
@@ -199,9 +261,15 @@ export function ProgrammeOverview({
                 ) : (
                   <View className="mt-3 flex-row flex-wrap gap-x-6 gap-y-2">
                     <Text className="font-jakarta-regular text-label text-muted-foreground">
-                      Declared{' '}
+                      Reported output{' '}
                       <Text className="font-jakarta-semibold text-foreground">
                         {number(item.declared)} {item.unit}
+                      </Text>
+                    </Text>
+                    <Text className="font-jakarta-regular text-label text-muted-foreground">
+                      Accepted output{' '}
+                      <Text className="font-jakarta-semibold text-foreground">
+                        {number(item.acceptedDeclared)} {item.unit}
                       </Text>
                     </Text>
                     <Text className="font-jakarta-regular text-label text-muted-foreground">
@@ -256,6 +324,10 @@ export function ProgrammeOverview({
             {metrics.openIssues.length} batches with unresolved conditions ·{' '}
             {metrics.readyBatches} ready for closure review
           </Text>
+          <Text className="mt-3 font-jakarta-regular text-label text-muted-foreground">
+            {metrics.batchCounts.open} open · {metrics.batchCounts.reconciled}{' '}
+            reconciled · {metrics.batchCounts.closed} closed
+          </Text>
           <View className="mt-5 border-t border-border">
             {metrics.openIssues.map((batch) => (
               <View key={batch.id} className="border-b border-border py-4">
@@ -263,9 +335,7 @@ export function ProgrammeOverview({
                   {batch.reference} · {batch.product}
                 </Text>
                 <Text className="mt-1 font-jakarta-regular text-label text-warning">
-                  {batch.status === 'discrepancy'
-                    ? 'Physical discrepancy recorded'
-                    : 'Source review pending'}
+                  {metrics.batchConditions[batch.id].join(' · ')}
                 </Text>
               </View>
             ))}

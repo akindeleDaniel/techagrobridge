@@ -46,12 +46,14 @@ export function OutputWorkspace({
   mobile,
   reviews = false,
   listHeader,
+  initialRecordId,
   onNavigate,
 }: {
   account: StaffAccount;
   mobile: boolean;
   reviews?: boolean;
   listHeader?: ReactNode;
+  initialRecordId?: string;
   onNavigate?: () => void;
 }) {
   const data = useAgricultureStore((state) => state.data);
@@ -65,8 +67,8 @@ export function OutputWorkspace({
       ),
     [data, account],
   );
-  const [mode, setMode] = useState<Mode>('list');
-  const [selectedId, setSelectedId] = useState('');
+  const [mode, setMode] = useState<Mode>(initialRecordId ? 'detail' : 'list');
+  const [selectedId, setSelectedId] = useState(initialRecordId ?? '');
   const [cycleId, setCycleId] = useState('');
   const [entry, setEntry] = useState<OutputEntry>(blank);
   const [correctionReason, setCorrectionReason] = useState('');

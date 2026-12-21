@@ -3,7 +3,7 @@ import { useMobileHeader } from '@/features/registry/MobileListingContext';
 import { CalendarDays, Plus } from 'lucide-react-native';
 import tokens from '@/theme/tokens.json';
 import { RegisterTools } from '@/features/registry/RegisterTools';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import type {
@@ -54,19 +54,25 @@ export function FieldWorkspace({
   mobile,
   reviews = false,
   openRegistry,
+  listHeader,
+  initialRecordId,
 }: {
   account: StaffAccount;
   mobile: boolean;
   reviews?: boolean;
   openRegistry?: () => void;
+  listHeader?: ReactNode;
+  initialRecordId?: string;
 }) {
   const data = useAgricultureStore((state) => state.data);
   const busy = useAgricultureStore((state) => state.busy);
   const dispatch = useAgricultureStore((state) => state.dispatch);
   const scoped = useMemo(() => visibleRegistry(data, account), [data, account]);
   const visits = useMemo(() => visibleVisits(data, account), [data, account]);
-  const [mode, setMode] = useState<ViewMode>('list');
-  const [selectedId, setSelectedId] = useState('');
+  const [mode, setMode] = useState<ViewMode>(
+    initialRecordId ? 'detail' : 'list',
+  );
+  const [selectedId, setSelectedId] = useState(initialRecordId ?? '');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(reviews ? 'pending' : 'all');
   const [content, setContent] = useState<VisitContent>(emptyVisitContent);
@@ -236,6 +242,7 @@ export function FieldWorkspace({
           />
         )}
         {message && <Notice message={message} error={error} />}
+        {mode === 'list' && listHeader}
         {mode === 'list' && (
           <RegisterPanel mobile={mobile} icon={CalendarDays}>
             {!mobile && (

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ChevronRight, Egg, Plus, Sprout } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
+import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
 import { AppButton } from '@/components/AppButton';
 import {
   parseReceiptQuantity,
@@ -68,16 +69,24 @@ function blankEntry(outputId = ''): ReceiptEntry {
   };
 }
 
+export type CollectionEntry = {
+  filter?: 'all' | 'queued' | 'exceptions';
+  create?: boolean;
+  receiptId?: string;
+};
+
 export function CollectionWorkspace({
   account,
   mobile,
   home = false,
   openCollections,
+  initialView,
 }: {
   account: StaffAccount;
   mobile: boolean;
   home?: boolean;
-  openCollections?: () => void;
+  openCollections?: (view?: CollectionEntry) => void;
+  initialView?: CollectionEntry;
 }) {
   const data = useAgricultureStore((state) => state.data);
   const busy = useAgricultureStore((state) => state.busy);
@@ -86,13 +95,15 @@ export function CollectionWorkspace({
   const sources = visibleOutputs(data, account).filter(
     (output) => latestOutputVersion(data, output).syncStatus === 'synced',
   );
-  const [mode, setMode] = useState<'list' | 'detail' | 'form'>('list');
+  const [mode, setMode] = useState<'list' | 'detail' | 'form'>(
+    initialView?.create ? 'form' : initialView?.receiptId ? 'detail' : 'list',
+  );
   useMobileListing(mobile && !home);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(initialView?.receiptId ?? '');
   const [entry, setEntry] = useState<ReceiptEntry>(blankEntry);
   const [correctionReason, setCorrectionReason] = useState('');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState<string>(initialView?.filter ?? 'all');
   const [message, setMessage] = useState('');
   const [error, setError] = useState(false);
   const [inputErrors, setInputErrors] = useState<ReceiptErrors>({});
@@ -228,51 +239,130 @@ export function CollectionWorkspace({
   if (home)
     return (
       <View className="gap-5 pb-8">
-        <Panel>
-          <Heading
-            title="Collection overview"
-            description={account.assignment}
-          />
-          <View className="flex-row flex-wrap gap-6 border-y border-border py-4">
-            <View className="min-w-24">
-              <Text className="font-jakarta-bold text-kpi text-primary">
-                {receipts.length}
-              </Text>
-              <Text className="font-jakarta-regular text-label text-muted-foreground">
-                Receipts
-              </Text>
-            </View>
-            <View className="min-w-24">
-              <Text className="font-jakarta-bold text-kpi text-primary">
-                {receipts.filter((item) => item.syncStatus === 'queued').length}
-              </Text>
-              <Text className="font-jakarta-regular text-label text-muted-foreground">
-                Queued
-              </Text>
-            </View>
-            <View className="min-w-24">
-              <Text className="font-jakarta-bold text-kpi text-primary">
-                {exceptions.length}
-              </Text>
-              <Text className="font-jakarta-regular text-label text-muted-foreground">
-                Exceptions
-              </Text>
-            </View>
-          </View>
-          <AppButton
-            label="Record collection"
-            variant="accent"
-            onPress={openCollections}
-          />
-          {receipts.some((item) => item.syncStatus === 'queued') && (
-            <AppButton
-              label="Simulate sync"
-              variant="outline"
-              onPress={() => void sync()}
-              disabled={busy}
+        {mobile ? (
+          <>
+            <DashboardIntro
+              title="Collection operations"
+              name={account.name}
+              assignment={account.assignment}
             />
-          )}
-        </Panel>
+            <DashboardStatistics
+              title="Collection overview"
+              items={[
+                {
+                  label: 'Collection receipts',
+                  note: 'Recorded deliveries',
+                  value: receipts.length,
+                  onPress: () => openCollections?.({ filter: 'all' }),
+                },
+                {
+                  label: 'Queued receipts',
+                  note: 'Awaiting simulated sync',
+                  value: receipts.filter((item) => item.syncStatus === 'queued')
+                    .length,
+                  onPress: () => openCollections?.({ filter: 'queued' }),
+                },
+                {
+                  label: 'Exceptions',
+                  note: 'Require attention',
+                  value: exceptions.length,
+                  onPress: () => openCollections?.({ filter: 'exceptions' }),
+                },
+              ]}
+            />
+            <AppButton
+              label="Record collection"
+              variant="accent"
+              onPress={() => openCollections?.({ create: true })}
+            />
+            {receipts.some((item) => item.syncStatus === 'queued') && (
+              <AppButton
+                label="Simulate sync"
+                variant="outline"
+                disabled={busy}
+                onPress={() => void sync()}
+              />
+            )}
+          </>
+        ) : (
+          <>
+            <Panel>
+              <Heading
+                title="Collection overview"
+                description={account.assignment}
+              />
+              <View className="flex-row flex-wrap gap-6 border-y border-border py-4">
+                <Pressable
+                  className="min-w-24 active:bg-muted focus:border-2 focus:border-border-interactive"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Receipts, ${receipts.length}`}
+                  onPress={() => openCollections?.({ filter: 'all' })}
+                >
+                  <Text className="font-jakarta-bold text-kpi text-primary">
+                    {receipts.length}
+                  </Text>
+                  <Text className="font-jakarta-regular text-label text-muted-foreground">
+                    Receipts
+                  </Text>
+                  <ChevronRight
+                    size={16}
+                    color={tokens.colors.muted.foreground}
+                  />
+                </Pressable>
+                <Pressable
+                  className="min-w-24 active:bg-muted focus:border-2 focus:border-border-interactive"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Queued, ${receipts.filter((item) => item.syncStatus === 'queued').length}`}
+                  onPress={() => openCollections?.({ filter: 'queued' })}
+                >
+                  <Text className="font-jakarta-bold text-kpi text-primary">
+                    {
+                      receipts.filter((item) => item.syncStatus === 'queued')
+                        .length
+                    }
+                  </Text>
+                  <Text className="font-jakarta-regular text-label text-muted-foreground">
+                    Queued
+                  </Text>
+                  <ChevronRight
+                    size={16}
+                    color={tokens.colors.muted.foreground}
+                  />
+                </Pressable>
+                <Pressable
+                  className="min-w-24 active:bg-muted focus:border-2 focus:border-border-interactive"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Exceptions, ${exceptions.length}`}
+                  onPress={() => openCollections?.({ filter: 'exceptions' })}
+                >
+                  <Text className="font-jakarta-bold text-kpi text-primary">
+                    {exceptions.length}
+                  </Text>
+                  <Text className="font-jakarta-regular text-label text-muted-foreground">
+                    Exceptions
+                  </Text>
+                  <ChevronRight
+                    size={16}
+                    color={tokens.colors.muted.foreground}
+                  />
+                </Pressable>
+              </View>
+              <AppButton
+                label="Record collection"
+                variant="accent"
+                onPress={() => openCollections?.({ create: true })}
+              />
+              {receipts.some((item) => item.syncStatus === 'queued') && (
+                <AppButton
+                  label="Simulate sync"
+                  variant="outline"
+                  onPress={() => void sync()}
+                  disabled={busy}
+                />
+              )}
+            </Panel>
+          </>
+        )}
         <Panel>
           <Heading title="Recent receipts" />
           {[...receipts]
@@ -285,7 +375,7 @@ export function CollectionWorkspace({
                   key={receipt.id}
                   title={receiptReference(receipt)}
                   subtitle={`${details.farmer?.name ?? ''} · ${details.unit?.product ?? ''} · ${receipt.receivedAt?.slice(0, 10) ?? 'Existing record'}`}
-                  onPress={openCollections}
+                  onPress={() => openCollections?.({ receiptId: receipt.id })}
                 />
               );
             })}

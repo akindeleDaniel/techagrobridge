@@ -157,8 +157,14 @@ describe('programme baseline', () => {
       busy: false,
       storageError: null,
     });
-    await render(<ProgrammeOverview openBatches={() => {}} />);
-    expect(screen.getByText('A clear view of the programme.')).toBeTruthy();
+    await render(
+      <ProgrammeOverview
+        account={accounts.find((account) => account.role === 'manager')!}
+        openRegistry={() => {}}
+        openBatches={() => {}}
+      />,
+    );
+    expect(screen.getByText('Programme performance')).toBeTruthy();
     expect(screen.getByText('BATCH-0002 · Cassava')).toBeTruthy();
     expect(screen.getByText('Physical discrepancy recorded')).toBeTruthy();
     expect(screen.getByText('Source review pending')).toBeTruthy();

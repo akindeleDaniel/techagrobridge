@@ -76,11 +76,7 @@ export function Heading({
     <View className="gap-1">
       {(!form || title !== form.title) && (
         <Text
-          className={
-            form
-              ? `font-jakarta-semibold ${primary ? 'text-h2' : 'text-h3'} text-primary`
-              : 'font-jakarta-bold text-h3 text-primary'
-          }
+          className={`font-jakarta-semibold ${primary ? 'text-h2' : 'text-h3'} text-primary`}
         >
           {title}
         </Text>
@@ -410,7 +406,6 @@ export function RecordRow({
   isLast?: boolean;
 }) {
   const icon = useContext(RegisterContext);
-  const form = useContext(MobileFormContext);
   const content = (
     <>
       {icon && (
@@ -419,13 +414,7 @@ export function RecordRow({
         </View>
       )}
       <View className="min-w-0 flex-1 gap-1">
-        <Text
-          className={
-            icon || form
-              ? 'font-jakarta-semibold text-h3 text-foreground'
-              : 'font-jakarta-semibold text-body text-foreground'
-          }
-        >
+        <Text className="font-jakarta-semibold text-label text-foreground">
           {title}
         </Text>
         {subtitle && (
