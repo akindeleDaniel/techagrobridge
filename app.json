@@ -12,6 +12,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.techagrobridge.prototype",
       "adaptiveIcon": {
         "backgroundColor": "#033C43",
         "foregroundImage": "./assets/brand/brand/android-adaptive-foreground.png",
@@ -51,6 +52,16 @@
         }
       ]
     ],
-    "backgroundColor": "#033C43"
+    "backgroundColor": "#033C43",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "296eb70b-207d-4112-9e8a-b48137a3bae8"
+      }
+    }
   }
 }
