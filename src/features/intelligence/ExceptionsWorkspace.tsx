@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import { Text, View } from 'react-native';
 import { DashboardIntro, DashboardSection } from '@/components/Dashboard';
 import {
@@ -34,6 +35,10 @@ export function ExceptionsWorkspace({
   const [category, setCategory] = useState('all');
   const [filters, setFilters] = useState(emptyReportFilters);
   const [target, setTarget] = useState<RecordTarget | null>(null);
+  useNavigationMotion(
+    `exception:${target ? `${target.kind}:${target.id}` : ''}`,
+    target ? 1 : 0,
+  );
   const allowed = account.role === 'supervisor';
   const scoped = useMemo(
     () => (allowed ? intelligenceData(data, account) : null),

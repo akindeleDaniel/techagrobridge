@@ -1,3 +1,4 @@
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import {
   batchConnected,
   useConnectivityStore,
@@ -170,6 +171,25 @@ export function RegistryScreen({
   const dispatch = useAgricultureStore((state) => state.dispatch);
   const [page, setPage] = useState<Page>(
     initialRecord ?? { type: home ? 'home' : initialView },
+  );
+  const pageDepth: Record<Page['type'], number> = {
+    home: 0,
+    directory: 1,
+    farms: 1,
+    cycles: 1,
+    duplicates: 1,
+    farmer: 2,
+    case: 2,
+    enrol: 3,
+    farm: 3,
+    newFarm: 4,
+    unit: 4,
+    newUnit: 5,
+    newCycle: 5,
+  };
+  useNavigationMotion(
+    `registry:${page.type}:${'id' in page ? page.id : ''}`,
+    pageDepth[page.type],
   );
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');

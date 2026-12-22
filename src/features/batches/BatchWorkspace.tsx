@@ -1,4 +1,5 @@
 import { SyncStatus } from '@/components/SyncStatus';
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import { useState } from 'react';
 import { Boxes } from 'lucide-react-native';
 import { Text, View } from 'react-native';
@@ -90,6 +91,10 @@ export function BatchWorkspace({
   const batches = visibleBatches(data, account);
   const [mode, setMode] = useState<Mode>('list');
   const [selectedId, setSelectedId] = useState('');
+  useNavigationMotion(
+    `batch:${mode}:${selectedId}`,
+    mode === 'list' ? 0 : mode === 'detail' ? 1 : 2,
+  );
   const [product, setProduct] = useState<Batch['product']>('Maize');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');

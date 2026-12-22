@@ -2,6 +2,7 @@ import { ArrowUpRight, ChevronRight } from 'lucide-react-native';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 
 import { AppButton } from '@/components/AppButton';
+import { BrandLogo } from '@/components/BrandLogo';
 import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
 import type { StaffAccount } from '@/features/demo/accounts';
 import type { RegistryEntry } from '@/features/registry/RegistryScreen';
@@ -33,6 +34,7 @@ export function ProgrammeOverview({
       {mobile ? (
         <>
           <DashboardIntro
+            brand={<BrandLogo variant="symbol" color="reversed" size={48} />}
             title="Programme performance"
             name={account.name}
             assignment={account.assignment}
@@ -71,9 +73,7 @@ export function ProgrammeOverview({
           <View
             className={`overflow-hidden rounded-2xl bg-primary ${mobile ? 'p-5' : 'px-6 py-8 md:px-10 md:py-10'}`}
           >
-            <Text className="font-jakarta-semibold text-overline uppercase text-secondary">
-              TECHAGROBRIDGE AGRICULTURAL PILOT
-            </Text>
+            <BrandLogo variant="symbol" color="reversed" size={64} />
             <Text className="mt-4 max-w-2xl font-jakarta-bold text-h1 text-primary-foreground">
               A clear view of the programme.
             </Text>

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import { ChevronRight, Egg, Plus, Sprout } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
@@ -100,6 +101,10 @@ export function CollectionWorkspace({
   );
   useMobileListing(mobile && !home);
   const [selectedId, setSelectedId] = useState(initialView?.receiptId ?? '');
+  useNavigationMotion(
+    `receipt:${mode}:${selectedId}`,
+    mode === 'list' ? 0 : mode === 'detail' ? 1 : 2,
+  );
   const [entry, setEntry] = useState<ReceiptEntry>(blankEntry);
   const [correctionReason, setCorrectionReason] = useState('');
   const [search, setSearch] = useState('');

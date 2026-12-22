@@ -7,16 +7,20 @@ export function DashboardIntro({
   title,
   name,
   assignment,
+  brand,
 }: {
   title: string;
   name: string;
   assignment: string;
+  brand?: ReactNode;
 }) {
   return (
     <View className="gap-4 rounded-xl bg-primary p-4">
-      <Text className="font-jakarta-semibold text-caption uppercase text-secondary">
-        TechAgroBridge
-      </Text>
+      {brand ?? (
+        <Text className="font-jakarta-semibold text-caption uppercase text-secondary">
+          TechAgroBridge
+        </Text>
+      )}
       <Text className="font-jakarta-semibold text-h2 text-primary-foreground">
         {title}
       </Text>

@@ -1,7 +1,13 @@
+import { BrandLogo } from '@/components/BrandLogo';
+import {
+  NavigationTransition,
+  useNavigationMotion,
+} from '@/components/NavigationTransition';
+import { StartupScreen } from '@/components/StartupScreen';
 import { SyncStatus } from '@/components/SyncStatus';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,7 +24,6 @@ import {
   Users,
 } from 'lucide-react-native';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
@@ -41,7 +46,6 @@ import { BatchWorkspace } from '@/features/batches/BatchWorkspace';
 import { CollectionWorkspace } from '@/features/collection/CollectionWorkspace';
 import { Choice, Panel } from '@/features/registry/RegistryControls';
 import {
-  MobileListingContext,
   MobileHeaderContext,
   type MobileHeader,
 } from '@/features/registry/MobileListingContext';
@@ -84,6 +88,7 @@ export function SupervisorReviews({
   openRegistry: (view?: RegistryEntry) => void;
 }) {
   const [type, setType] = useState<'visits' | 'outputs'>('visits');
+  useNavigationMotion(`reviews:${type}`, type === 'visits' ? 0 : 1);
   const [queueVersion, setQueueVersion] = useState(0);
   const data = useAgricultureStore((state) => state.data);
   const pendingVisits = visibleVisits(data, account).filter(
@@ -344,62 +349,61 @@ export function WorkspaceScreen({
   const storageError = useAgricultureStore((state) => state.storageError);
   const hydrateAgriculture = useAgricultureStore((state) => state.hydrate);
   const desktop = width >= 900;
-  const [mobileListings, setMobileListings] = useState(0);
   const [mobileHeader, setMobileHeader] = useState<MobileHeader | null>(null);
   const { accountId, ready } = useSessionStore();
   const account = accountById(accountId);
   const routeSection = destinations[role].find(
     (item) => item.toLowerCase().replaceAll(' ', '-') === sectionSlug,
   );
-  const section = routeSection;
+  const [navigation, setNavigation] = useState({
+    route: routeSection,
+    section: routeSection,
+  });
+  // Route parameters still support direct links and external navigation. Tab
+  // presses also update local content immediately, without waiting for Router.
+  if (navigation.route !== routeSection) {
+    setNavigation({ route: routeSection, section: routeSection });
+  }
+  const section = navigation.section;
+  const requestedSection = useRef(routeSection);
+  useLayoutEffect(() => {
+    requestedSection.current = routeSection;
+  }, [routeSection]);
   const [entry, setEntry] = useState<WorkspaceEntry>({});
 
-  if (!ready)
-    return (
-      <View
-        className={`flex-1 items-center justify-center ${desktop ? 'bg-background' : 'bg-primary'}`}
-      >
-        <ActivityIndicator color={tokens.colors.primary.DEFAULT} />
-      </View>
-    );
+  if (!ready) return <StartupScreen />;
   if (!account) return <Redirect href="/" />;
   if (account.role !== role) return <Redirect href={pathFor(account.role)} />;
   if (!routeSection) return <Redirect href={pathFor(role)} />;
-  if (!agricultureReady) {
+  if (!agricultureReady)
     return (
-      <SafeAreaView
-        className={`flex-1 items-center justify-center gap-4 px-5 ${desktop ? 'bg-background' : 'bg-primary'}`}
+      <StartupScreen
+        label="Loading local agricultural records"
+        error={storageError ?? undefined}
       >
-        {storageError ? (
-          <>
-            <Text
-              accessibilityRole="alert"
-              className="font-jakarta-medium text-body text-error"
-            >
-              {storageError}
-            </Text>
-            <AppButton
-              label="Retry loading records"
-              onPress={() => void hydrateAgriculture()}
-            />
-          </>
-        ) : (
-          <ActivityIndicator
-            color={tokens.colors.primary.DEFAULT}
-            accessibilityLabel="Loading local agricultural records"
+        {storageError && (
+          <AppButton
+            label="Retry loading records"
+            onPress={() => void hydrateAgriculture()}
           />
         )}
-      </SafeAreaView>
+      </StartupScreen>
     );
-  }
   const navigate = (target: string, nextEntry: WorkspaceEntry = {}) => {
-    if (target === section || !destinations[role].includes(target)) return;
+    if (
+      target === requestedSection.current ||
+      !destinations[role].includes(target)
+    )
+      return;
+    requestedSection.current = target;
+    setNavigation({ route: routeSection, section: target });
     setEntry(nextEntry);
     router.setParams({ section: target.toLowerCase().replaceAll(' ', '-') });
   };
-  const landing = routeSection === destinations[role][0];
-  const mobileListingSurface =
-    !desktop && (landing || Boolean(mobileHeader) || mobileListings > 0);
+  const landing = section === destinations[role][0];
+  // Content panes need their surface on the first render, before child header
+  // and listing effects run. Teal belongs to the surrounding navigation shell.
+  const mobileListingSurface = !desktop;
   const renderPage = (item: string) => {
     const compactContent =
       (role === 'field' &&
@@ -526,9 +530,9 @@ export function WorkspaceScreen({
         {desktop && (
           <View className="w-60 justify-between bg-primary px-4 py-6">
             <View>
-              <Text className="px-4 font-jakarta-bold text-h4 text-primary-foreground">
-                TechAgroBridge
-              </Text>
+              <View className="px-4">
+                <BrandLogo variant="horizontal" color="reversed" size={176} />
+              </View>
               <Text className="mt-2 px-4 font-jakarta-regular text-caption text-secondary">
                 AGRICULTURAL PILOT
               </Text>
@@ -620,21 +624,28 @@ export function WorkspaceScreen({
               </Pressable>
             )}
           </View>
-          <View
-            key={section}
-            className="flex-1"
-            style={
+          <NavigationTransition
+            screen={`${account.id}:${section}`}
+            position={destinations[role].indexOf(section ?? routeSection)}
+            backgroundColor={
               mobileListingSurface
-                ? { backgroundColor: tokens.colors.surface }
-                : undefined
+                ? tokens.colors.surface
+                : tokens.colors.background
             }
           >
-            <MobileListingContext.Provider value={setMobileListings}>
+            <View
+              className="flex-1"
+              style={
+                mobileListingSurface
+                  ? { backgroundColor: tokens.colors.surface }
+                  : undefined
+              }
+            >
               <MobileHeaderContext.Provider value={setMobileHeader}>
-                {renderPage(routeSection)}
+                {renderPage(section ?? routeSection)}
               </MobileHeaderContext.Provider>
-            </MobileListingContext.Provider>
-          </View>
+            </View>
+          </NavigationTransition>
         </View>
       </View>
       {!desktop && (

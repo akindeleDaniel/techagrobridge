@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import { Text, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import {
@@ -48,6 +49,10 @@ export function ReportsWorkspace({
   const [applied, setApplied] = useState(emptyReportFilters);
   const [focus, setFocus] = useState<string | null>(null);
   const [target, setTarget] = useState<RecordTarget | null>(null);
+  useNavigationMotion(
+    `report:${reportId ?? ''}:${target ? `${target.kind}:${target.id}` : ''}`,
+    target ? 2 : reportId ? 1 : 0,
+  );
   const [error, setError] = useState('');
   const allowed = account.role === 'manager';
   const scoped = useMemo(

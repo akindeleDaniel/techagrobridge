@@ -1,3 +1,6 @@
+import { BrandLogo } from '@/components/BrandLogo';
+import { MotionEntrance } from '@/components/Motion';
+import { StartupScreen } from '@/components/StartupScreen';
 import { SyncStatus } from '@/components/SyncStatus';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -55,30 +58,23 @@ export default function AccountScreen() {
     }
   }
 
-  if (!ready) {
-    return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator
-          color={tokens.colors.primary.DEFAULT}
-          accessibilityLabel="Loading accounts"
-        />
-      </View>
-    );
-  }
+  if (!ready) return <StartupScreen label="Loading accounts" />;
 
   return (
     <SafeAreaView
       className={`flex-1 ${mobile ? 'bg-primary' : 'bg-background'}`}
     >
       <StatusBar style={mobile ? 'light' : 'dark'} />
-      <ScrollView contentContainerClassName="mx-auto w-full max-w-6xl px-5 py-6 md:px-10 md:py-10">
+      <ScrollView
+        contentContainerClassName={`mx-auto w-full max-w-6xl px-5 ${mobile ? 'py-4' : 'py-6 md:px-10 md:py-10'}`}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back to workspace"
           onPress={() =>
             active ? router.replace(pathFor(active.role)) : router.replace('/')
           }
-          className="mb-6 min-h-12 flex-row items-center gap-2 self-start"
+          className={`${mobile ? 'mb-2' : 'mb-6'} min-h-12 flex-row items-center gap-2 self-start`}
         >
           <ArrowLeft
             size={20}
@@ -95,35 +91,41 @@ export default function AccountScreen() {
           </Text>
         </Pressable>
         <View
-          className={`border-b pb-6 ${mobile ? '' : 'border-border'}`}
+          className={`border-b ${mobile ? 'pb-4' : 'border-border pb-6'}`}
           style={mobile ? { borderColor: '#608186' } : undefined}
         >
-          <Text
-            className={`font-jakarta-semibold text-overline uppercase ${mobile ? '' : 'text-muted-foreground'}`}
-            style={mobile ? { color: '#D9EDAA' } : undefined}
+          <MotionEntrance
+            brand
+            className={`self-start bg-primary ${mobile ? 'py-1' : 'rounded-lg px-3 py-2'}`}
           >
-            Demonstration access
-          </Text>
-          <Text
-            className={`mt-2 font-jakarta-bold text-h1 ${mobile ? 'text-primary-foreground' : 'text-primary'}`}
-          >
-            Switch account
-          </Text>
-          <Text
-            className={`mt-3 max-w-2xl font-jakarta-regular text-body ${mobile ? 'text-primary-foreground' : 'text-muted-foreground'}`}
-          >
-            Explore the programme from another staff perspective. Your local
-            demonstration records remain on this device.
-          </Text>
+            <BrandLogo variant="horizontal" color="reversed" size={164} />
+          </MotionEntrance>
+          <MotionEntrance order={1}>
+            <Text
+              className={`mt-2 font-jakarta-bold text-h1 ${mobile ? 'text-primary-foreground' : 'text-primary'}`}
+            >
+              Switch account
+            </Text>
+            <Text
+              className={`${mobile ? 'mt-2' : 'mt-3'} max-w-2xl font-jakarta-regular text-body ${mobile ? 'text-primary-foreground' : 'text-muted-foreground'}`}
+            >
+              Explore the programme from another staff perspective. Your local
+              demonstration records remain on this device.
+            </Text>
+          </MotionEntrance>
         </View>
         <View
           style={{
             flexDirection: wide ? 'row' : 'column',
-            gap: wide ? 40 : 24,
+            gap: wide ? 40 : mobile ? 16 : 24,
           }}
-          className="pt-6"
+          className={mobile ? 'pt-4' : 'pt-6'}
         >
-          <View className="gap-4" style={{ width: wide ? 280 : undefined }}>
+          <MotionEntrance
+            order={2}
+            className="gap-4"
+            style={{ width: wide ? 280 : undefined }}
+          >
             {active && <SyncStatus account={active} controls />}
             <View className="rounded-xl border border-border bg-surface p-5">
               <Text className="font-jakarta-semibold text-overline uppercase text-muted-foreground">
@@ -148,8 +150,8 @@ export default function AccountScreen() {
                 No account credentials are required.
               </Text>
             </View>
-          </View>
-          <View className="flex-1">
+          </MotionEntrance>
+          <MotionEntrance order={3} className="flex-1">
             <View className="mb-3 flex-row items-center justify-between gap-3">
               <Text
                 className={`font-jakarta-semibold text-h3 ${mobile ? 'text-primary-foreground' : 'text-primary'}`}
@@ -247,7 +249,7 @@ export default function AccountScreen() {
                 onPress={() => void returnToEntry()}
               />
             </View>
-          </View>
+          </MotionEntrance>
         </View>
       </ScrollView>
     </SafeAreaView>

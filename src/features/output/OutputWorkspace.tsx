@@ -1,3 +1,4 @@
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import {
   batchConnected,
   useConnectivityStore,
@@ -74,6 +75,10 @@ export function OutputWorkspace({
   );
   const [mode, setMode] = useState<Mode>(initialRecordId ? 'detail' : 'list');
   const [selectedId, setSelectedId] = useState(initialRecordId ?? '');
+  useNavigationMotion(
+    `output:${mode}:${selectedId}`,
+    mode === 'list' ? 0 : mode === 'detail' ? 1 : 2,
+  );
   const [cycleId, setCycleId] = useState('');
   const [entry, setEntry] = useState<OutputEntry>(blank);
   const [correctionReason, setCorrectionReason] = useState('');

@@ -1,3 +1,4 @@
+import { useNavigationMotion } from '@/components/NavigationTransition';
 import {
   batchConnected,
   useConnectivityStore,
@@ -78,6 +79,10 @@ export function FieldWorkspace({
     initialRecordId ? 'detail' : 'list',
   );
   const [selectedId, setSelectedId] = useState(initialRecordId ?? '');
+  useNavigationMotion(
+    `visit:${mode}:${selectedId}`,
+    mode === 'list' ? 0 : mode === 'detail' ? 1 : 2,
+  );
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(reviews ? 'pending' : 'all');
   const [content, setContent] = useState<VisitContent>(emptyVisitContent);

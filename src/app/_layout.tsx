@@ -1,15 +1,12 @@
 import '../../global.css';
 
 import { useFonts } from 'expo-font';
+import { isRunningInExpoGo } from 'expo';
 import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import {
-  ActivityIndicator,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import tokens from '@/theme/tokens.json';
@@ -17,13 +14,31 @@ import { useAgricultureStore } from '@/stores/agricultureStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { monitorConnectivity } from '@/data/monitorConnectivity';
 import { startSimulatedSync } from '@/data/simulatedSync';
+import { StartupScreen } from '@/components/StartupScreen';
+import { motion, useMotionPreference } from '@/components/Motion';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+const hideNativeSplash = () => {
+  void SplashScreen.hideAsync().catch(() => undefined);
+};
 
 export default function RootLayout() {
+  const reducedMotion = useMotionPreference();
+  useEffect(() => {
+    if (!isRunningInExpoGo())
+      SplashScreen.setOptions({
+        fade: !reducedMotion,
+        duration: reducedMotion ? 0 : motion.screen,
+      });
+  }, [reducedMotion]);
   const { width } = useWindowDimensions();
   const navigationBackground =
     width >= 900 ? tokens.colors.background : tokens.colors.primary.DEFAULT;
   const hydrate = useSessionStore((state) => state.hydrate);
   const hydrateAgriculture = useAgricultureStore((state) => state.hydrate);
+  const sessionReady = useSessionStore((state) => state.ready);
+  const agricultureReady = useAgricultureStore((state) => state.ready);
+  const storageError = useAgricultureStore((state) => state.storageError);
   useEffect(() => {
     void hydrate();
     void hydrateAgriculture();
@@ -39,46 +54,42 @@ export default function RootLayout() {
       .semibold]: require('../../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
     [tokens.fonts.bold]: require('../../assets/fonts/PlusJakartaSans-Bold.ttf'),
   });
+  const appReady =
+    fontsLoaded && sessionReady && (agricultureReady || !!storageError);
+  const background = appReady
+    ? navigationBackground
+    : tokens.colors.primary.DEFAULT;
 
   return (
-    <SafeAreaProvider
-      style={{ flex: 1, backgroundColor: navigationBackground }}
-    >
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: background }}>
       <ThemeProvider
         value={{
           ...DefaultTheme,
-          colors: { ...DefaultTheme.colors, background: navigationBackground },
+          colors: { ...DefaultTheme.colors, background },
         }}
       >
-        <StatusBar style="dark" />
+        <StatusBar style={appReady && width >= 900 ? 'dark' : 'light'} />
         {fontError ? (
-          <View
-            className="flex-1 items-center justify-center px-5"
-            style={{ backgroundColor: navigationBackground }}
-          >
-            <Text className="text-body text-foreground">
-              TechAgroBridge could not load its fonts. Please restart the app.
-            </Text>
-          </View>
-        ) : fontsLoaded ? (
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              animation: 'slide_from_right',
-              animationTypeForReplace: 'push',
-              contentStyle: { backgroundColor: navigationBackground },
-            }}
+          <StartupScreen
+            onReady={hideNativeSplash}
+            error="TechAgroBridge could not load its fonts. Please restart the app."
           />
-        ) : (
+        ) : appReady ? (
           <View
-            className="flex-1 items-center justify-center"
-            style={{ backgroundColor: navigationBackground }}
+            style={{ flex: 1, backgroundColor: navigationBackground }}
+            onLayout={hideNativeSplash}
           >
-            <ActivityIndicator
-              color={tokens.colors.primary.DEFAULT}
-              accessibilityLabel="Loading fonts"
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                animation: reducedMotion ? 'none' : 'slide_from_right',
+                animationTypeForReplace: 'push',
+                contentStyle: { backgroundColor: navigationBackground },
+              }}
             />
           </View>
+        ) : (
+          <StartupScreen onReady={hideNativeSplash} />
         )}
       </ThemeProvider>
     </SafeAreaProvider>
