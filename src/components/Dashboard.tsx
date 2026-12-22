@@ -2,20 +2,23 @@ import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import tokens from '@/theme/tokens.json';
+import { HeroSurface, type HeroPhoto } from './HeroSurface';
 
 export function DashboardIntro({
   title,
   name,
   assignment,
   brand,
+  photo,
 }: {
   title: string;
   name: string;
   assignment: string;
   brand?: ReactNode;
+  photo?: HeroPhoto;
 }) {
   return (
-    <View className="gap-4 rounded-xl bg-primary p-4">
+    <HeroSurface photo={photo} className="gap-4 rounded-xl bg-primary p-4">
       {brand ?? (
         <Text className="font-jakarta-semibold text-caption uppercase text-secondary">
           TechAgroBridge
@@ -32,7 +35,7 @@ export function DashboardIntro({
           {assignment}
         </Text>
       </View>
-    </View>
+    </HeroSurface>
   );
 }
 

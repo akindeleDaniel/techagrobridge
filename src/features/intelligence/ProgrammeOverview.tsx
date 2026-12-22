@@ -4,6 +4,7 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { AppButton } from '@/components/AppButton';
 import { BrandLogo } from '@/components/BrandLogo';
 import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
+import { HeroSurface } from '@/components/HeroSurface';
 import type { StaffAccount } from '@/features/demo/accounts';
 import type { RegistryEntry } from '@/features/registry/RegistryScreen';
 import { getProgrammeMetrics } from '@/domain/programmeMetrics';
@@ -34,6 +35,7 @@ export function ProgrammeOverview({
       {mobile ? (
         <>
           <DashboardIntro
+            photo="programme"
             brand={<BrandLogo variant="symbol" color="reversed" size={48} />}
             title="Programme performance"
             name={account.name}
@@ -70,7 +72,8 @@ export function ProgrammeOverview({
         </>
       ) : (
         <>
-          <View
+          <HeroSurface
+            photo="programme"
             className={`overflow-hidden rounded-2xl bg-primary ${mobile ? 'p-5' : 'px-6 py-8 md:px-10 md:py-10'}`}
           >
             <BrandLogo variant="symbol" color="reversed" size={64} />
@@ -93,7 +96,7 @@ export function ProgrammeOverview({
                 Local demonstration snapshot
               </Text>
             </View>
-          </View>
+          </HeroSurface>
 
           <View
             className={

@@ -3,6 +3,7 @@ import { useNavigationMotion } from '@/components/NavigationTransition';
 import { ChevronRight, Egg, Plus, Sprout } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
+import { HeroSurface } from '@/components/HeroSurface';
 import { AppButton } from '@/components/AppButton';
 import {
   parseReceiptQuantity,
@@ -247,6 +248,7 @@ export function CollectionWorkspace({
         {mobile ? (
           <>
             <DashboardIntro
+              photo="collection"
               title="Collection operations"
               name={account.name}
               assignment={account.assignment}
@@ -292,10 +294,14 @@ export function CollectionWorkspace({
         ) : (
           <>
             <Panel>
-              <Heading
-                title="Collection overview"
-                description={account.assignment}
-              />
+              <HeroSurface photo="collection" className="gap-2 rounded-lg p-4">
+                <Text className="font-jakarta-semibold text-h4 text-primary-foreground">
+                  Collection overview
+                </Text>
+                <Text className="font-jakarta-regular text-body text-primary-foreground">
+                  {account.assignment}
+                </Text>
+              </HeroSurface>
               <View className="flex-row flex-wrap gap-6 border-y border-border py-4">
                 <Pressable
                   className="min-w-24 active:bg-muted focus:border-2 focus:border-border-interactive"

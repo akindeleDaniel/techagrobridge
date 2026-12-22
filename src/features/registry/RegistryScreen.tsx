@@ -18,6 +18,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { DashboardIntro, DashboardStatistics } from '@/components/Dashboard';
+import { HeroSurface } from '@/components/HeroSurface';
 import { AppButton } from '@/components/AppButton';
 import type { DuplicateCase, FarmerKind } from '@/domain/registryModels';
 import {
@@ -283,6 +284,7 @@ export function RegistryScreen({
         {mobile ? (
           <>
             <DashboardIntro
+              photo="field"
               title="Your field operations"
               name={account.name}
               assignment={account.assignment}
@@ -337,7 +339,8 @@ export function RegistryScreen({
           </>
         ) : (
           <>
-            <View
+            <HeroSurface
+              photo="field"
               className={`gap-2 ${mobile ? 'pb-1' : 'rounded-xl bg-primary p-6'}`}
             >
               <Text className="font-jakarta-medium text-label text-secondary">
@@ -349,7 +352,7 @@ export function RegistryScreen({
               <Text className="font-jakarta-regular text-body text-primary-foreground">
                 Manage assigned farmers and establish their production records.
               </Text>
-            </View>
+            </HeroSurface>
             <Panel>
               <Heading
                 title="Your registry"

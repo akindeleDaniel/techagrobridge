@@ -139,13 +139,17 @@ export function SupervisorReviews({
       />
     </Panel>
   );
+  const intro = (
+    <DashboardIntro
+      photo="supervisor"
+      title="Submission oversight"
+      name={account.name}
+      assignment={account.assignment}
+    />
+  );
   const header = mobile ? (
     <View className="gap-5">
-      <DashboardIntro
-        title="Submission oversight"
-        name={account.name}
-        assignment={account.assignment}
-      />
+      {intro}
       <DashboardStatistics
         title="Review workspace"
         items={[
@@ -179,7 +183,12 @@ export function SupervisorReviews({
   ) : undefined;
   return (
     <View className="gap-5">
-      {!mobile && typeControl}
+      {!mobile && (
+        <>
+          {intro}
+          {typeControl}
+        </>
+      )}
       {type === 'visits' ? (
         <FieldWorkspace
           key={`visits:${queueVersion}`}

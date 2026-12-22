@@ -1,4 +1,5 @@
 import { BrandLogo } from '@/components/BrandLogo';
+import { HeroSurface } from '@/components/HeroSurface';
 import {
   MotionEntrance,
   MotionPressable,
@@ -151,7 +152,8 @@ export default function DemoEntryScreen() {
       <StatusBar style={wide ? 'dark' : 'light'} />
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column' }}>
-          <View
+          <HeroSurface
+            photo="welcome"
             className="bg-primary"
             style={{ flex: wide ? 0.85 : undefined }}
           >
@@ -219,7 +221,7 @@ export default function DemoEntryScreen() {
               </View>
             </View>
             <FieldContours compact={!wide} />
-          </View>
+          </HeroSurface>
           <View
             className={`justify-center ${wide ? 'px-5 py-10 md:px-12' : 'mx-3 mb-4 rounded-xl bg-background px-4 py-4'}`}
             style={{ flex: wide ? 1.15 : undefined }}
