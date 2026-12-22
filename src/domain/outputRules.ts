@@ -5,6 +5,7 @@ import type {
   RegistryActor,
 } from './registryModels';
 import { visibleRegistry } from './registryRules';
+import { selectEffectiveVersion } from './submissionRules';
 
 export type OutputEntry = {
   date: string;
@@ -67,20 +68,7 @@ export function effectiveOutputVersion(
   perspective: 'reported' | 'accepted',
 ): OutputVersion | undefined {
   const versions = output.versions ?? [latestOutputVersion(data, output)];
-  const accepted = [...versions]
-    .reverse()
-    .find((v) => v.syncStatus === 'synced' && v.reviewStatus === 'accepted');
-  if (perspective === 'accepted') return accepted;
-  const latest = versions.at(-1)!;
-  if (latest.syncStatus === 'synced' && latest.reviewStatus === 'rejected')
-    return accepted;
-  return (
-    [...versions]
-      .reverse()
-      .find(
-        (v) => v.syncStatus === 'synced' && v.reviewStatus !== 'rejected',
-      ) ?? accepted
-  );
+  return selectEffectiveVersion(versions, perspective);
 }
 
 export function visibleOutputs(

@@ -20,6 +20,7 @@ import {
   type OutputEntry,
 } from '@/domain/outputRules';
 import { visibleRegistry } from '@/domain/registryRules';
+import { submissionStatus } from '@/domain/submissionRules';
 import type { StaffAccount } from '@/features/demo/accounts';
 import {
   BackLink,
@@ -99,14 +100,8 @@ export function OutputWorkspace({
     const farmer = data.farmers.find((f) => f.id === farm?.farmerId);
     return [farmer?.name, unit?.name].filter(Boolean).join(' · ');
   };
-  const label = (output: Output) => {
-    const v = latestOutputVersion(data, output);
-    return v.syncStatus === 'draft'
-      ? 'draft'
-      : v.syncStatus === 'queued'
-        ? 'queued'
-        : v.reviewStatus;
-  };
+  const label = (output: Output) =>
+    submissionStatus(latestOutputVersion(data, output));
   const filtered = outputs.filter(
     (output) =>
       `${title(output.cycleId)} ${output.id}`

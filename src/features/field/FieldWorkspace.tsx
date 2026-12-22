@@ -23,6 +23,7 @@ import {
   visibleVisits,
 } from '@/domain/fieldRules';
 import { visibleRegistry } from '@/domain/registryRules';
+import { submissionStatus } from '@/domain/submissionRules';
 import type { StaffAccount } from '@/features/demo/accounts';
 import {
   BackLink,
@@ -108,14 +109,7 @@ export function FieldWorkspace({
     const farmer = data.farmers.find((item) => item.id === farm?.farmerId);
     return [farmer?.name, unit?.name, cycle?.name].filter(Boolean).join(' · ');
   };
-  const status = (visit: FieldVisit) => {
-    const version = latestVersion(visit);
-    return version.syncStatus === 'draft'
-      ? 'draft'
-      : version.syncStatus === 'queued'
-        ? 'queued'
-        : version.reviewStatus;
-  };
+  const status = (visit: FieldVisit) => submissionStatus(latestVersion(visit));
   const filtered = visits
     .filter((visit) => {
       const label =

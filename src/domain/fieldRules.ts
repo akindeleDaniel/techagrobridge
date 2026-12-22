@@ -7,6 +7,7 @@ import type {
   VisitVersion,
 } from './registryModels';
 import { visibleRegistry } from './registryRules';
+import { selectEffectiveVersion } from './submissionRules';
 
 export type FieldCommand =
   | {
@@ -44,20 +45,7 @@ export function effectiveVersion(
   visit: FieldVisit,
   perspective: 'reported' | 'accepted',
 ): VisitVersion | undefined {
-  const accepted = [...visit.versions]
-    .reverse()
-    .find((v) => v.syncStatus === 'synced' && v.reviewStatus === 'accepted');
-  if (perspective === 'accepted') return accepted;
-  const latest = latestVersion(visit);
-  if (latest.syncStatus === 'synced' && latest.reviewStatus === 'rejected')
-    return accepted;
-  return (
-    [...visit.versions]
-      .reverse()
-      .find(
-        (v) => v.syncStatus === 'synced' && v.reviewStatus !== 'rejected',
-      ) ?? accepted
-  );
+  return selectEffectiveVersion(visit.versions, perspective);
 }
 
 export function visibleVisits(
